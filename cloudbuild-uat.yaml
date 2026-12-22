@@ -1,0 +1,123 @@
+# BEX UAT Canary Pipeline
+# Trigger: manual (or PR merge to uat branch) with --require-approval
+# Deploys canary slice (10% traffic) to UAT namespace, runs automated tests,
+# awaits manual approval before promoting to 100%.
+#
+# Required substitutions (provided by trigger):
+#   _GCP_PROJECT        GCP project ID
+#   _REGION             GKE cluster region (e.g. us-central1)
+#   _CLUSTER            GKE cluster name (e.g. bex-cluster)
+#   _NAMESPACE          Kubernetes namespace (uat)
+#   _REPOSITORY         Artifact Registry repository (e.g. bex-images)
+#   _TF_VAR_project_id  Terraform project_id
+#   _TF_VAR_region      Terraform region
+#   _CANARY_WEIGHT      Canary traffic percentage (default 10)
+
+steps:
+# ─────────────────────────────────────────────────────────────────────────────
+# 1. Terraform Plan (uat infra) — review only, no apply
+# ─────────────────────────────────────────────────────────────────────────────
+- id: tf-init-uat
+  name: hashicorp/terraform:1.9.5
+  entrypoint: terraform
+  args: ["init", "-backend=false"]
+  dir: infra
+  timeout: "300s"
+
+- id: tf-plan-uat
+  name: hashicorp/terraform:1.9.5
+  entrypoint: terraform
+  args:
+    - "plan"
+    - "-var=project_id=${_TF_VAR_project_id}"
+    - "-var=region=${_TF_VAR_region}"
+    - "-out=tfplan-uat"
+  dir: infra
+  waitFor: ["tf-init-uat"]
+  timeout: "600s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2. Configure kubectl for UAT cluster
+# ─────────────────────────────────────────────────────────────────────────────
+- id: gke-auth-uat
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: gcloud
+  args:
+    - "container"
+    - "clusters"
+    - "get-credentials"
+    - "${_CLUSTER}"
+    - "--region=${_REGION}"
+    - "--project=${_GCP_PROJECT}"
+  waitFor: ["tf-plan-uat"]
+  timeout: "120s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 3. Deploy StrategyEngine.Api canary (10% traffic via Gateway/API Gateway)
+#    Uses a canary Deployment + Service + HTTPRoute weight
+# ─────────────────────────────────────────────────────────────────────────────
+- id: deploy-api-uat-canary
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: kubectl
+  args:
+    - "apply"
+    - "-f"
+    - "-"
+  dir: .
+  waitFor: ["gke-auth-uat"]
+  timeout: "120s"
+  env:
+    - "CANARY_IMAGE=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/strategy-engine-api:uat-latest"
+    - "CANARY_WEIGHT=${_CANARY_WEIGHT:-10}"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4. Deploy Workbench canary (same slice)
+# ─────────────────────────────────────────────────────────────────────────────
+- id: deploy-workbench-uat-canary
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: kubectl
+  args:
+    - "apply"
+    - "-f"
+    - "-"
+  dir: .
+  waitFor: ["gke-auth-uat"]
+  timeout: "120s"
+  env:
+    - "CANARY_IMAGE=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/workbench:uat-latest"
+    - "CANARY_WEIGHT=${_CANARY_WEIGHT:-10}"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 5. Automated smoke / integration tests against UAT canary
+# ─────────────────────────────────────────────────────────────────────────────
+- id: smoke-tests-uat
+  name: mcr.microsoft.com/dotnet/sdk:10.0
+  entrypoint: dotnet
+  args:
+    - "test"
+    - "tests/StrategyEngine.Integration.Tests/StrategyEngine.Integration.Tests.csproj"
+    - "--no-build"
+    - "-v"
+    - "normal"
+  dir: .
+  waitFor: ["deploy-api-uat-canary", "deploy-workbench-uat-canary"]
+  timeout: "600s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 6. Manual approval gate — configured at trigger level (--require-approval)
+#    This step is a no-op; the trigger pauses before the pipeline starts.
+#    Included for documentation.
+# ─────────────────────────────────────────────────────────────────────────────
+- id: manual-approval-uat
+  name: gcr.io/cloud-builders/gcloud
+  entrypoint: echo
+  args:
+    - "UAT canary deployed at ${_CANARY_WEIGHT:-10}% — awaiting manual approval to promote to 100%"
+  waitFor: ["smoke-tests-uat"]
+  timeout: "60s"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  substitution_option: ALLOW_LOOSE
+
+timeout: "3600s"

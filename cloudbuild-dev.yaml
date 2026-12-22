@@ -1,0 +1,106 @@
+# BEX Dev Deployment Pipeline
+# Trigger: auto on merge to main (push to main branch)
+# Deploys latest images to dev GKE namespace, runs Terraform apply for dev infra
+#
+# Required substitutions (provided by trigger):
+#   _GCP_PROJECT        GCP project ID
+#   _REGION             GKE cluster region (e.g. us-central1)
+#   _CLUSTER            GKE cluster name (e.g. bex-cluster)
+#   _NAMESPACE          Kubernetes namespace (dev)
+#   _REPOSITORY         Artifact Registry repository (e.g. bex-images)
+#   _TF_VAR_project_id  Terraform project_id
+#   _TF_VAR_region      Terraform region
+
+steps:
+# ─────────────────────────────────────────────────────────────────────────────
+# 1. Terraform Apply (dev infra) — runs with development variables
+# ─────────────────────────────────────────────────────────────────────────────
+- id: tf-init-dev
+  name: hashicorp/terraform:1.9.5
+  entrypoint: terraform
+  args: ["init", "-backend=false"]
+  dir: infra
+  timeout: "300s"
+
+- id: tf-apply-dev
+  name: hashicorp/terraform:1.9.5
+  entrypoint: terraform
+  args:
+    - "apply"
+    - "-auto-approve"
+    - "-var=project_id=${_TF_VAR_project_id}"
+    - "-var=region=${_TF_VAR_region}"
+    - "-var=gke_deletion_protection=false"
+  dir: infra
+  waitFor: ["tf-init-dev"]
+  timeout: "1800s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2. Configure kubectl for dev cluster
+# ─────────────────────────────────────────────────────────────────────────────
+- id: gke-auth-dev
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: gcloud
+  args:
+    - "container"
+    - "clusters"
+    - "get-credentials"
+    - "${_CLUSTER}"
+    - "--region=${_REGION}"
+    - "--project=${_GCP_PROJECT}"
+  waitFor: ["tf-apply-dev"]
+  timeout: "120s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 3. Deploy StrategyEngine.Api to dev (canary by traffic slice = 100% in dev)
+# ─────────────────────────────────────────────────────────────────────────────
+- id: deploy-api-dev
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: kubectl
+  args:
+    - "set"
+    - "image"
+    - "deployment/strategy-engine-api"
+    - "strategy-engine-api=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/strategy-engine-api:dev-latest"
+    - "-n"
+    - "${_NAMESPACE}"
+  waitFor: ["gke-auth-dev"]
+  timeout: "120s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4. Deploy Workbench to dev
+# ─────────────────────────────────────────────────────────────────────────────
+- id: deploy-workbench-dev
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: kubectl
+  args:
+    - "set"
+    - "image"
+    - "deployment/workbench"
+    - "workbench=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/workbench:dev-latest"
+    - "-n"
+    - "${_NAMESPACE}"
+  waitFor: ["gke-auth-dev"]
+  timeout: "120s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 5. Run automated integration tests against dev
+# ─────────────────────────────────────────────────────────────────────────────
+- id: integration-tests-dev
+  name: mcr.microsoft.com/dotnet/sdk:10.0
+  entrypoint: dotnet
+  args:
+    - "test"
+    - "tests/StrategyEngine.Integration.Tests/StrategyEngine.Integration.Tests.csproj"
+    - "--no-build"
+    - "-v"
+    - "normal"
+  dir: .
+  waitFor: ["deploy-api-dev", "deploy-workbench-dev"]
+  timeout: "600s"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  substitution_option: ALLOW_LOOSE
+
+timeout: "3600s"

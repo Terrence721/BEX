@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: strategy-engine-api-canary
+  labels:
+    app: strategy-engine-api
+    component: api
+    version: canary
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: strategy-engine-api
+      version: canary
+  template:
+    metadata:
+      labels:
+        app: strategy-engine-api
+        component: api
+        version: canary
+    spec:
+      serviceAccountName: strategy-engine-api
+      containers:
+      - name: strategy-engine-api
+        image: PLACEHOLDER_CANARY_IMAGE
+        ports:
+        - containerPort: 8080
+          name: http
+        env:
+        - name: ASPNETCORE_URLS
+          value: "http://+:8080"
+        - name: ConnectionStrings__Default
+          valueFrom:
+            secretKeyRef:
+              name: bex-sql-connection
+              key: connection-string
+        resources:
+          requests:
+            cpu: "100m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+        livenessProbe:
+          httpGet:
+            path: /health/live
+            port: 8080
+          initialDelaySeconds: 10
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health/ready
+            port: 8080
+          initialDelaySeconds: 5
+          periodSeconds: 5
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000

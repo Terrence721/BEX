@@ -1,0 +1,41 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: prod
+
+resources:
+- ../../base/deployment-api.yaml
+- ../../base/deployment-workbench.yaml
+- ../../base/deployment-api-canary.yaml
+- ../../base/service-api.yaml
+- ../../base/service-workbench.yaml
+- ../../base/httproute.yaml
+
+# Prod canary weight controlled by Cloud Build substitution
+# Default 5% canary, 95% stable
+patches:
+- patch: |-
+    apiVersion: gateway.networking.k8s.io/v1beta1
+    kind: HTTPRoute
+    metadata:
+      name: strategy-engine-route
+    spec:
+      rules:
+      - backendRefs:
+        - name: strategy-engine-api
+          port: 80
+          weight: 95
+        - name: strategy-engine-api-canary
+          port: 80
+          weight: 5
+
+images:
+- name: PLACEHOLDER_IMAGE
+  newName: us-central1-docker.pkg.dev/PROJECT_ID/bex-images/strategy-engine-api
+  newTag: prod-latest
+- name: PLACEHOLDER_CANARY_IMAGE
+  newName: us-central1-docker.pkg.dev/PROJECT_ID/bex-images/strategy-engine-api
+  newTag: prod-latest
+- name: PLACEHOLDER_IMAGE
+  newName: us-central1-docker.pkg.dev/PROJECT_ID/bex-images/workbench
+  newTag: prod-latest
