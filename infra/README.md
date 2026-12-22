@@ -25,6 +25,8 @@ terraform init
 terraform plan
 ```
 
+<!-- cSpell:ignore tfvars -->
+
 `terraform.tfvars` is git-ignored; only `example.tfvars` is committed. The
 provider is pinned in `.terraform.lock.hcl`.
 
