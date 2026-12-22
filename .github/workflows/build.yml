@@ -11,7 +11,11 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  # ─────────────────────────────────────────────────────────────────────────────
+  # PR Validation — runs on every PR and push
+  # ─────────────────────────────────────────────────────────────────────────────
+  validate:
+    name: Validate (test + build)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -20,4 +24,50 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - run: dotnet build BEX.slnx
+      - name: Restore
+        # cspell:ignore slnx
+        run: dotnet restore BEX.slnx
+
+      - name: Build
+        run: dotnet build BEX.slnx --no-restore
+
+      - name: Test
+        run: dotnet test BEX.slnx --no-build -v normal
+
+  # ─────────────────────────────────────────────────────────────────────────────
+  # Trigger Cloud Build CI Pipeline on push to main
+  # Requires GCP credentials secret: GCP_SA_KEY (service account JSON with
+  # Cloud Build Editor, Artifact Registry Writer, GKE Developer roles)
+  # And repo variable: GCP_PROJECT (project ID)
+  # ─────────────────────────────────────────────────────────────────────────────
+  trigger-cloud-build:
+    name: Trigger Cloud Build CI
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: auth
+        name: Authenticate to GCP
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          version: '>= 480.0.0'
+
+      - name: Trigger Cloud Build CI
+        run: |
+          # cspell:ignore cloudbuild
+          gcloud builds submit \
+            --config=cloudbuild.yaml \
+            --substitutions=_GCP_PROJECT=${{ vars.GCP_PROJECT }},\
+            _REGION=us-central1,\
+            _REPOSITORY=bex-images,\
+            _ENVIRONMENT=dev,\
+            _TF_VAR_project_id=${{ vars.GCP_PROJECT }},\
+            _TF_VAR_region=us-central1 \
+            --project=${{ secrets.GCP_PROJECT }}

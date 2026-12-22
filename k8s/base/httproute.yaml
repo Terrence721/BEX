@@ -1,0 +1,50 @@
+# HTTPRoute for traffic splitting (Gateway API)
+# Canary weight controlled via Cloud Build substitution _CANARY_WEIGHT
+# Weight 0 = no canary (100% stable); Weight 100 = full canary (0% stable)
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: HTTPRoute
+metadata:
+  name: strategy-engine-route
+  labels:
+    app: strategy-engine-api
+    component: api
+spec:
+  hostnames:
+  - "api.bex.example.com"  # Replace with actual domain
+  parentRefs:
+  - name: bex-gateway
+    namespace: gateway-system
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    # Stable backend (100 - canary weight)
+    - name: strategy-engine-api
+      port: 80
+      weight: 90  # Overridden by Cloud Build substitution at deploy time
+    # Canary backend (canary weight)
+    - name: strategy-engine-api-canary
+      port: 80
+      weight: 10  # Overridden by Cloud Build envsubst at deploy time
+---
+# Canary Service (points to canary Deployment when it exists)
+apiVersion: v1
+kind: Service
+metadata:
+  name: strategy-engine-api-canary
+  labels:
+    app: strategy-engine-api
+    component: api
+    version: canary
+spec:
+  type: ClusterIP
+  ports:
+  - port: 80
+    targetPort: 8080
+    protocol: TCP
+    name: http
+  selector:
+    app: strategy-engine-api
+    version: canary

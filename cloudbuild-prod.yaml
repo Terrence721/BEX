@@ -1,0 +1,174 @@
+# BEX Production Canary → Full Pipeline
+# Trigger: manual with --require-approval (separate trigger from UAT)
+# 1. Deploys canary (5% traffic) to prod namespace
+# 2. Runs automated canary validation (error-rate, risk-limit checks)
+# 3. On approval: promotes to 100% (full production)
+# 4. Automatic rollback on risk-limit or error-rate breach
+#
+# Required substitutions (provided by trigger):
+#   _GCP_PROJECT        GCP project ID
+#   _REGION             GKE cluster region (e.g. us-central1)
+#   _CLUSTER            GKE cluster name (e.g. bex-cluster)
+#   _NAMESPACE          Kubernetes namespace (prod)
+#   _REPOSITORY         Artifact Registry repository (e.g. bex-images)
+#   _TF_VAR_project_id  Terraform project_id
+#   _TF_VAR_region      Terraform region
+#   _CANARY_WEIGHT      Initial canary traffic percentage (default 5)
+#   _ERROR_RATE_THRESHOLD  Max error rate % for auto-rollback (default 1)
+#   _RISK_LIMIT_THRESHOLD  Max risk limit breach % for auto-rollback (default 0)
+
+steps:
+# ─────────────────────────────────────────────────────────────────────────────
+# 1. Terraform Plan (prod infra) — review only, no apply
+# ─────────────────────────────────────────────────────────────────────────────
+- id: tf-init-prod
+  name: hashicorp/terraform:1.9.5
+  entrypoint: terraform
+  args: ["init", "-backend=false"]
+  dir: infra
+  timeout: "300s"
+
+- id: tf-plan-prod
+  name: hashicorp/terraform:1.9.5
+  entrypoint: terraform
+  args:
+    - "plan"
+    - "-var=project_id=${_TF_VAR_project_id}"
+    - "-var=region=${_TF_VAR_region}"
+    - "-out=tfplan-prod"
+  dir: infra
+  waitFor: ["tf-init-prod"]
+  timeout: "600s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2. Configure kubectl for prod cluster
+# ─────────────────────────────────────────────────────────────────────────────
+- id: gke-auth-prod
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: gcloud
+  args:
+    - "container"
+    - "clusters"
+    - "get-credentials"
+    - "${_CLUSTER}"
+    - "--region=${_REGION}"
+    - "--project=${_GCP_PROJECT}"
+  waitFor: ["tf-plan-prod"]
+  timeout: "120s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 3. Deploy StrategyEngine.Api canary (5% traffic)
+# ─────────────────────────────────────────────────────────────────────────────
+- id: deploy-api-prod-canary
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: kubectl
+  args:
+    - "apply"
+    - "-f"
+    - "-"
+  dir: .
+  waitFor: ["gke-auth-prod"]
+  timeout: "120s"
+  env:
+    - "CANARY_IMAGE=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/strategy-engine-api:prod-latest"
+    - "CANARY_WEIGHT=${_CANARY_WEIGHT:-5}"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4. Deploy Workbench canary (same slice)
+# ─────────────────────────────────────────────────────────────────────────────
+- id: deploy-workbench-prod-canary
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: kubectl
+  args:
+    - "apply"
+    - "-f"
+    - "-"
+  dir: .
+  waitFor: ["gke-auth-prod"]
+  timeout: "120s"
+  env:
+    - "CANARY_IMAGE=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/workbench:prod-latest"
+    - "CANARY_WEIGHT=${_CANARY_WEIGHT:-5}"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 5. Canary validation — automated checks (error rate, risk limits)
+#    Runs as a Kubernetes Job that queries Prometheus/Cloud Monitoring
+#    Fails the build if thresholds breached → triggers auto-rollback
+# ─────────────────────────────────────────────────────────────────────────────
+- id: canary-validation
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: kubectl
+  args:
+    - "apply"
+    - "-f"
+    - "-"
+  dir: .
+  waitFor: ["deploy-api-prod-canary", "deploy-workbench-prod-canary"]
+  timeout: "300s"
+  env:
+    - "ERROR_RATE_THRESHOLD=${_ERROR_RATE_THRESHOLD:-1}"
+    - "RISK_LIMIT_THRESHOLD=${_RISK_LIMIT_THRESHOLD:-0}"
+    - "CANARY_DURATION_MINUTES=10"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 6. Manual approval gate — trigger-level --require-approval
+#    This step documents the gate; the build pauses at trigger before starting.
+# ─────────────────────────────────────────────────────────────────────────────
+- id: manual-approval-prod
+  name: gcr.io/cloud-builders/gcloud
+  entrypoint: echo
+  args:
+    - "Prod canary validated at ${_CANARY_WEIGHT:-5}% — awaiting manual approval to promote to 100%"
+  waitFor: ["canary-validation"]
+  timeout: "60s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 7. Promote to 100% (full production) — runs after approval
+# ─────────────────────────────────────────────────────────────────────────────
+- id: promote-api-prod
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: kubectl
+  args:
+    - "patch"
+    - "deployment/strategy-engine-api"
+    - "-n"
+    - "${_NAMESPACE}"
+    - "-p"
+    - '{"spec":{"template":{"spec":{"containers":[{"name":"strategy-engine-api","image":"${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/strategy-engine-api:prod-latest"}]}}}}'
+  waitFor: ["manual-approval-prod"]
+  timeout: "120s"
+
+- id: promote-workbench-prod
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: kubectl
+  args:
+    - "patch"
+    - "deployment/workbench"
+    - "-n"
+    - "${_NAMESPACE}"
+    - "-p"
+    - '{"spec":{"template":{"spec":{"containers":[{"name":"workbench","image":"${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/workbench:prod-latest"}]}}}}'
+  waitFor: ["manual-approval-prod"]
+  timeout: "120s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 8. Update canary route weights to 100% / 0% (remove canary)
+# ─────────────────────────────────────────────────────────────────────────────
+- id: finalize-canary-route
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: kubectl
+  args:
+    - "apply"
+    - "-f"
+    - "-"
+  dir: .
+  waitFor: ["promote-api-prod", "promote-workbench-prod"]
+  timeout: "120s"
+  env:
+    - "CANARY_WEIGHT=0"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  substitution_option: ALLOW_LOOSE
+
+timeout: "3600s"

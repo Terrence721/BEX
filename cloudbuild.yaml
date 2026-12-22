@@ -1,0 +1,143 @@
+# BEX CI Pipeline
+# Runs on every push and PR. Builds, tests, and pushes container images to
+# Artifact Registry. No deployment — deployment is handled by environment-
+# specific pipelines (dev/uat/prod) triggered separately.
+#
+# Required substitutions (provided by trigger or gcloud builds submit):
+#   _GCP_PROJECT        GCP project ID
+#   _REGION             Artifact Registry region (e.g. us-central1)
+#   _REPOSITORY         Artifact Registry repository name (e.g. bex-images)
+#   _ENVIRONMENT        Target environment tag suffix (dev/uat/prod)
+#   _TF_VAR_project_id  Terraform project_id variable
+#   _TF_VAR_region      Terraform region variable
+
+steps:
+# ─────────────────────────────────────────────────────────────────────────────
+# 1. .NET Test — runs all tests in the solution
+# ─────────────────────────────────────────────────────────────────────────────
+- id: dotnet-test
+  name: mcr.microsoft.com/dotnet/sdk:10.0
+  entrypoint: dotnet
+  args: ["test", "BEX.slnx", "--no-restore", "-v", "normal"]
+  dir: .
+  timeout: "600s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2. Build & Push StrategyEngine.Api image
+# ─────────────────────────────────────────────────────────────────────────────
+- id: build-api
+  name: mcr.microsoft.com/dotnet/sdk:10.0
+  entrypoint: dotnet
+  args:
+    - "publish"
+    - "src/StrategyEngine/StrategyEngine.Api/StrategyEngine.Api.csproj"
+    - "-c"
+    - "Release"
+    - "-o"
+    - "/out/api"
+  dir: .
+  timeout: "600s"
+
+- id: docker-api
+  name: gcr.io/cloud-builders/docker
+  args:
+    - "build"
+    - "-t"
+    - "${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/strategy-engine-api:${SHORT_SHA}"
+    - "-t"
+    - "${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/strategy-engine-api:${_ENVIRONMENT}-latest"
+    - "-f"
+    - "src/StrategyEngine/StrategyEngine.Api/Dockerfile"
+    - "."
+  dir: .
+  waitFor: ["build-api"]
+  timeout: "600s"
+
+- id: push-api
+  name: gcr.io/cloud-builders/docker
+  args:
+    - "push"
+    - "${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/strategy-engine-api:${SHORT_SHA}"
+  waitFor: ["docker-api"]
+  timeout: "300s"
+
+- id: push-api-env-tag
+  name: gcr.io/cloud-builders/docker
+  args:
+    - "push"
+    - "${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/strategy-engine-api:${_ENVIRONMENT}-latest"
+  waitFor: ["docker-api"]
+  timeout: "300s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 3. Build & Push Workbench (React) image
+# ─────────────────────────────────────────────────────────────────────────────
+- id: build-workbench
+  name: node:22-alpine
+  entrypoint: sh
+  args:
+    - "-c"
+    - |
+      cd ui/workbench
+      npm ci
+      npm run build
+  dir: .
+  timeout: "600s"
+
+- id: docker-workbench
+  name: gcr.io/cloud-builders/docker
+  args:
+    - "build"
+    - "-t"
+    - "${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/workbench:${SHORT_SHA}"
+    - "-t"
+    - "${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/workbench:${_ENVIRONMENT}-latest"
+    - "-f"
+    - "ui/workbench/Dockerfile"
+    - "."
+  dir: .
+  waitFor: ["build-workbench"]
+  timeout: "600s"
+
+- id: push-workbench
+  name: gcr.io/cloud-builders/docker
+  args:
+    - "push"
+    - "${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/workbench:${SHORT_SHA}"
+  waitFor: ["docker-workbench"]
+  timeout: "300s"
+
+- id: push-workbench-env-tag
+  name: gcr.io/cloud-builders/docker
+  args:
+    - "push"
+    - "${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/workbench:${_ENVIRONMENT}-latest"
+  waitFor: ["docker-workbench"]
+  timeout: "300s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4. (Optional) Terraform Plan for dev — only on main branch, no apply
+#    Dev apply runs in cloudbuild-dev.yaml trigger
+# ─────────────────────────────────────────────────────────────────────────────
+- id: tf-plan-dev
+  name: hashicorp/terraform:1.9.5
+  entrypoint: sh
+  args:
+    - "-c"
+    - |
+      cd infra
+      terraform init -backend=false
+      terraform plan \
+        -var="project_id=${_TF_VAR_project_id}" \
+        -var="region=${_TF_VAR_region}" \
+        -var="gke_deletion_protection=false" \
+        -out=tfplan-dev
+  dir: .
+  waitFor: ["push-api-env-tag", "push-workbench-env-tag"]
+  timeout: "600s"
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  substitutionOption: ALLOW_LOOSE
+
+timeout: "3600s"
