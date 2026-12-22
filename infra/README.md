@@ -33,3 +33,23 @@ provider is pinned in `.terraform.lock.hcl`.
 > The GKE cluster has `deletion_protection` on by default
 > (`var.gke_deletion_protection`); set it `false` in tfvars to allow
 > `terraform destroy` to remove it.
+
+## GitHub Actions GCP credentialing
+
+The `trigger-cloud-build` job in `.github/workflows/build.yml` authenticates
+with `google-github-actions/auth` and requires two pieces of configuration,
+both set at the **repository** level (Settings → Secrets and variables → Actions):
+
+| Name | Kind | Contents |
+| --- | --- | --- |
+| `GCP_SA_KEY` | Secret | Full service-account key JSON. The SA needs **Cloud Build Editor**, **Artifact Registry Writer**, and **GKE Developer** on the GCP project. |
+| `GCP_PROJECT` | Variable | GCP project ID. |
+
+Until both are set, that job fails at "Verify GCP configuration" with an
+actionable message (the rest of the workflow — test/build — is unaffected).
+
+Create the key with `gcloud iam service-accounts keys create` after granting
+the roles (`gcloud projects add-iam-policy-binding`). The key JSON is
+secret material: it goes only into the GitHub secret (encrypted at rest),
+never into the repo, tfvars, or local files.
+

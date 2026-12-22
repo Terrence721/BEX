@@ -13,6 +13,7 @@ build/
 
 # Terraform
 .terraform/
+# cspell:ignore tfstate tfvars
 *.tfstate
 *.tfstate.*
 *.tfvars
@@ -27,6 +28,9 @@ Thumbs.db
 
 # Local tool session state (not project content)
 .claude/
+
+# Local GCP material (service-account key JSON etc.) — never committed
+.local/
 
 # Local spell-checker config (not shared with the team)
 cspell.json
