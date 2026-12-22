@@ -1,6 +1,6 @@
 # 📝 TODO
 
-**Last Updated:** September 22, 2026 (Phase 1 underway — StrategyEngine.Domain implemented and fully tested, 13 tests passing; StrategyEngine.Api scaffolded (no endpoints yet); OMS/Risk/Pricing/Terraform/React are all still not started)
+**Last Updated:** December 22, 2026 (Phase 1 underway — StrategyEngine.Domain implemented and fully tested; StrategyEngine.Api layer complete (3 endpoints, full DI, OpenAPI wiring, 16/16 tests passing); OMS/Risk/Pricing, Cloud SQL, Terraform, and React are all still not started)
 
 A phase-by-phase log of what's been done on this repo and what's still open. This is the source of truth for progress — the [README](README.md)'s Project Tracking checklist and the [project board](https://github.com/users/Terrence721/projects/10) both mirror this file, not the other way around.
 
@@ -30,7 +30,7 @@ A phase-by-phase log of what's been done on this repo and what's still open. Thi
 | **StrategyEngine.Domain** | Strategy-pattern engine implemented — see Milestone 2 above. 22 files, 0 warnings/errors. — [#9](https://github.com/Terrence721/BEX/issues/9) |
 | **xUnit v3 test infrastructure** | `global.json`, test project, wired into the solution, project reference to StrategyEngine.Domain — [#69](https://github.com/Terrence721/BEX/issues/69) |
 | **StrategyEngine.Domain test coverage** | 13 tests across 6 files, all passing, verified via real `dotnet test` runs at every step — [#87](https://github.com/Terrence721/BEX/issues/87) |
-| **StrategyEngine.Api scaffold** | Project file, wired into `BEX.slnx`, project reference to StrategyEngine.Domain, minimal `Program.cs` (builds and runs, no endpoints yet) — [#8](https://github.com/Terrence721/BEX/issues/8) |
+| **StrategyEngine.Api scaffold + API layer** | Project file, wired into `BEX.slnx`, project reference to StrategyEngine.Domain, full DI registrations, 3 POST endpoints (`/api/market-data`, `/api/quotes`, `/api/executions`), `AddOpenApi()`/`MapOpenApi()`, 16/16 tests passing — [#8](https://github.com/Terrence721/BEX/issues/8)/[#113](https://github.com/Terrence721/BEX/pull/113) |
 
 **Not done:** OMS, Risk, and Pricing services (any layer); Cloud SQL schema/migrations; the internal React workbench; Terraform/GKE; CI/CD beyond a basic build check. **Actually still open:** the rest of Phase 1 (see **Still to do**) plus all of Phases 2-4.
 
@@ -100,6 +100,7 @@ One PR per file, each verified building clean before merge. Full file/PR/commit 
 | Date | What |
 | - | - |
 | 2026-09-22 | `StrategyEngine.Api.csproj` (`Microsoft.NET.Sdk.Web`, net10.0, `Microsoft.AspNetCore.OpenApi` package reference), wired into `BEX.slnx`, minimal `Program.cs` (bundled with the slnx wiring as a one-time deviation from one-file-at-a-time, since `Sdk.Web` requires an entry point to build — unlike the `StrategyEngine.Domain` class library, which could stay empty). Project reference to `StrategyEngine.Domain` added. No endpoints, DI registrations, or OpenAPI wiring yet. [#90](https://github.com/Terrence721/BEX/pull/90)/[#91](https://github.com/Terrence721/BEX/pull/91)/[#92](https://github.com/Terrence721/BEX/pull/92) |
+| 2026-12-22 | **API layer complete.** `StrategyEngineEndpoints` — 3 POST endpoints (`/api/market-data`, `/api/quotes`, `/api/executions`) with DTO records, wired to the capability-split strategy factories. `Program.cs` — full DI (shared `InMemoryLatestPriceProvider` singleton under concrete type + both capability interfaces, seeded `InMemoryStrategyAssignmentRepository`, strategy-registry factories, `IQuotingStrategyFactory`/`IExecutionStrategyFactory`), `AddOpenApi()`/`MapOpenApi()`, JSON string-enum configuration, and a minimal `InvalidOperationException` → 400 catch-all middleware. `InMemoryStrategyAssignmentRepository` — in-memory `IStrategyAssignmentRepository` (Cloud SQL will replace it in Phase 1 item 3), with 3 new unit tests. Verified end-to-end against a live server (correct spread math, TWAP fills at the touch, 400 JSON on unassigned clients / cold instruments, OpenAPI doc at `/openapi/v1.json`); 16/16 tests passing, solution builds clean. Swagger UI deferred — the JSON OpenAPI doc is sufficient for now. [#113](https://github.com/Terrence721/BEX/pull/113) |
 
 ## 🚧 Still to do
 
@@ -107,7 +108,7 @@ One PR per file, each verified building clean before merge. Full file/PR/commit 
 
 | # | Item | Status |
 | - | - | - |
-| 1 | Scaffold .NET Core solution structure (Strategy Engine, OMS, Risk, Pricing) | **Partially done** — Strategy Engine's Domain layer complete and tested; API layer minimally scaffolded (csproj + solution wiring + project reference to Domain — no endpoints, DI registrations, or OpenAPI wiring yet); Application/Infrastructure layers for Strategy Engine, and OMS/Risk/Pricing entirely, still not started — [#8](https://github.com/Terrence721/BEX/issues/8) |
+| 1 | Scaffold .NET Core solution structure (Strategy Engine, OMS, Risk, Pricing) | **Partially done** — Strategy Engine's Domain layer complete and tested; API layer now complete (3 POST endpoints `/api/market-data` + `/api/quotes` + `/api/executions`, full DI registrations including seeded in-memory `InMemoryStrategyAssignmentRepository`, `AddOpenApi()`/`MapOpenApi()` wiring, JSON string-enum config, and a minimal `InvalidOperationException` → 400 catch-all — [#113](https://github.com/Terrence721/BEX/pull/113)); Application/Infrastructure layers for Strategy Engine, and OMS/Risk/Pricing entirely, still not started — [#8](https://github.com/Terrence721/BEX/issues/8) |
 | 2 | ~~Implement IFxStrategy + MarketMakingStrategy + TwapExecutionStrategy~~ | **Done** — see StrategyEngine.Domain above — [#9](https://github.com/Terrence721/BEX/issues/9) |
 | 3 | Cloud SQL schema + migrations (Instruments, Quotes, Orders, Trades) | Not started — [#10](https://github.com/Terrence721/BEX/issues/10) |
 | 4 | Internal React workbench shell (blotter + strategy console) | Not started — [#11](https://github.com/Terrence721/BEX/issues/11) |
