@@ -35,8 +35,27 @@ output "sql_user" {
   value       = google_sql_user.bex_app.name
 }
 
-output "sql_connection_string" {
-  description = "Connection string template for the app (password from local tfvars / item #13 Secret Manager)."
-  value       = "${var.sql_user}@tcp://${google_sql_database_instance.bex.private_ip_address}\\${google_sql_database.bex.name}"
-  sensitive   = false
+output "dr_gke_cluster_name" {
+  description = "DR GKE cluster name (kubectl context target)."
+  value       = google_container_cluster.bex_dr.name
+}
+
+output "dr_gke_cluster_endpoint" {
+  description = "Private endpoint of the DR GKE control plane (VPC-only)."
+  value       = google_container_cluster.bex_dr.endpoint
+}
+
+output "dr_sql_instance_name" {
+  description = "DR Cloud SQL read-replica instance name."
+  value       = google_sql_database_instance.bex_replica.name
+}
+
+output "dr_sql_private_ip" {
+  description = "Private IP of the DR Cloud SQL read replica (VPC-only)."
+  value       = google_sql_database_instance.bex_replica.private_ip_address
+}
+
+output "dr_region" {
+  description = "Disaster-recovery region."
+  value       = var.dr_region
 }
