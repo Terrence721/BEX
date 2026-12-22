@@ -54,7 +54,7 @@ jobs:
       # step `if:` expressions, so the check happens in the step body via env.)
       - name: Verify GCP configuration
         env:
-          GCP_SA_KEY: ${{ secrets['GCP_SA_KEY'] }}
+          GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
           GCP_PROJECT: ${{ vars.GCP_PROJECT }}
         run: |
           if [ -z "$GCP_SA_KEY" ]; then
