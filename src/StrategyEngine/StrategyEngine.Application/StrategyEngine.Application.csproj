@@ -9,8 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="..\StrategyEngine.Domain\StrategyEngine.Domain.csproj" />
     <ProjectReference Include="..\StrategyEngine.Infrastructure\StrategyEngine.Infrastructure.csproj" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.1" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
   </ItemGroup>
 
 </Project>
