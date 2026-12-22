@@ -1,6 +1,6 @@
 # 📝 TODO
 
-**Last Updated:** December 22, 2026 (Phase 1 underway — StrategyEngine.Domain implemented and fully tested; StrategyEngine.Api layer complete (3 endpoints, full DI, OpenAPI wiring, 16/16 tests passing); Cloud SQL schema + migrations complete and verified against SQL Server 2022 (two migrations, idempotent seeds, drift detection) — [#115](https://github.com/Terrence721/BEX/pull/115); OMS/Risk/Pricing, Terraform, and React are all still not started)
+**Last Updated:** December 22, 2026 (Phase 1 underway — StrategyEngine.Domain implemented and fully tested; StrategyEngine.Api layer complete (3 endpoints, full DI, OpenAPI wiring, 16/16 tests passing); Cloud SQL schema + migrations complete and verified against SQL Server 2022 (two migrations, idempotent seeds, drift detection) — [#115](https://github.com/Terrence721/BEX/pull/115); internal React workbench shell complete (blotter + strategy console) — [#117](https://github.com/Terrence721/BEX/pull/117); OMS/Risk/Pricing and Terraform are still not started)
 
 A phase-by-phase log of what's been done on this repo and what's still open. This is the source of truth for progress — the [README](README.md)'s Project Tracking checklist and the [project board](https://github.com/users/Terrence721/projects/10) both mirror this file, not the other way around.
 
@@ -13,7 +13,7 @@ A phase-by-phase log of what's been done on this repo and what's still open. Thi
 | 1 | Repo bootstrap & design foundation | 2026-09-21 | git init, default branch renamed `master` → `main`, full design doc (with embedded mermaid diagrams), 7 standalone HTML diagrams, Dev Container, branch protection, Dependabot, and this project board all live — before any service code. |
 | 2 | StrategyEngine.Domain core implementation | 2026-09-21 | `.NET 10` + `.slnx` solution, and the full Strategy Engine domain layer: an ISP-conscious decomposition (`IStrategyIdentity`/`IQuotingStrategy`/`IExecutionStrategy`/`IMarketDataReactive`, not one wide interface), `MarketMakingStrategy` + `TwapExecutionStrategy`, a DRY-refactored `ILatestPriceProvider`, and split `StrategyFactory` resolution (`IQuotingStrategyFactory`/`IExecutionStrategyFactory`) keyed by `(ClientId, InstrumentClass)` against `StrategyAssignment`. 22 files, one PR each. See "Done" below for full detail. |
 
-[Phase 1 — MVP](https://github.com/Terrence721/BEX/milestone/1) itself is not closed — 4 of 6 tracked items remain (see **Still to do**). Phases 2-4 haven't started.
+[Phase 1 — MVP](https://github.com/Terrence721/BEX/milestone/1) itself is not closed — 3 of 6 tracked items remain (see **Still to do**). Phases 2-4 haven't started.
 
 ## At a glance
 
@@ -32,8 +32,9 @@ A phase-by-phase log of what's been done on this repo and what's still open. Thi
 | **StrategyEngine.Domain test coverage** | 13 tests across 6 files, all passing, verified via real `dotnet test` runs at every step — [#87](https://github.com/Terrence721/BEX/issues/87) |
 | **StrategyEngine.Api scaffold + API layer** | Project file, wired into `BEX.slnx`, project reference to StrategyEngine.Domain, full DI registrations, 3 POST endpoints (`/api/market-data`, `/api/quotes`, `/api/executions`), `AddOpenApi()`/`MapOpenApi()`, 16/16 tests passing — [#8](https://github.com/Terrence721/BEX/issues/8)/[#113](https://github.com/Terrence721/BEX/pull/113) |
 | **Cloud SQL schema + migrations** | Two versioned SQL migrations (reference tables `Instruments`/`StrategyAssignments`, then transactional `Quotes`/`Orders`/`Trades`), idempotent MERGE seed mirroring the in-memory DI seeding, and a hand-rolled `SchemaMigrator` (GO batches, SHA-256 checksums, per-file transactions, drift + missing-file detection) with a CLI runner — verified end-to-end against a SQL Server 2022 container — [#10](https://github.com/Terrence721/BEX/issues/10)/[#115](https://github.com/Terrence721/BEX/pull/115) |
+| **React workbench shell** | `ui/workbench` — minimal React 19 + Vite + TypeScript SPA with the two surfaces from the design doc: a real-time streaming blotter and a strategy console (quote + execution forms, 400 domain-error surfaced). `/api` proxied to the StrategyEngine.Api in dev; builds clean, endpoints smoke-tested live — [#11](https://github.com/Terrence721/BEX/issues/11)/[#117](https://github.com/Terrence721/BEX/pull/117) |
 
-**Not done:** OMS, Risk, and Pricing services (any layer); the internal React workbench; Terraform/GKE; CI/CD beyond a basic build check. **Actually still open:** the rest of Phase 1 (see **Still to do**) plus all of Phases 2-4.
+**Not done:** OMS, Risk, and Pricing services (any layer); Terraform/GKE; CI/CD beyond a basic build check. **Actually still open:** the rest of Phase 1 (see **Still to do**) plus all of Phases 2-4.
 
 ## ✅ Done
 
@@ -109,16 +110,22 @@ One PR per file, each verified building clean before merge. Full file/PR/commit 
 | - | - |
 | 2026-12-22 | **Done.** `db/migrations/001__initial_schema.sql` (reference tables `Instruments`, `StrategyAssignments`) and `002__transactional_tables.sql` (`Quotes`, `Orders`, `Trades`), split so the migrator's version tracking is exercised across two versions. `db/seeds/001__seed_reference_data.sql` — idempotent MERGE mirroring the in-memory DI seeding in `StrategyEngine.Api`. `StrategyEngine.Infrastructure` — hand-rolled `SchemaMigrator` (`NNN__name.sql` discovery, GO batch splitting, SHA-256 checksums in `dbo.SchemaMigrations`, per-file transactions, `SchemaDriftException`/`MissingMigrationFileException`), no Dapper/EF. `StrategyEngine.Migrations` — CLI runner (`--connection` / `BEX_SQL_CONNECTION`, `--seed`/`--migrate`/`--both`), both projects wired into `BEX.slnx`. Verified end-to-end against a local SQL Server 2022 container: apply, idempotent re-run, and drift detection all behave. `Positions` intentionally excluded (rebuilt from Trades via event projection per the design doc); `ClientAccounts` owned by Client Onboarding, referenced by id only. [#115](https://github.com/Terrence721/BEX/pull/115) |
 
+### React workbench shell (#11)
+
+| Date | What |
+| - | - |
+| 2026-12-22 | **Done.** `ui/workbench` — a minimal React 19 + Vite + TypeScript SPA implementing the two surfaces from the design doc: a real-time streaming **blotter** (bounded 50-row tick grid with latest-row highlight and spread math, fed by `POST /api/market-data`) and a **strategy console** (quote + execution forms for `(clientId, instrumentClass, instrument, size)`, showing the resolved `Quote`/`ExecutionPlan` and surfacing the 400 domain error as an alert). No router or UI library — a hand-rolled CSS grid shell; wire types mirror the API DTOs; `/api` proxied to the StrategyEngine.Api (`:5000`) in dev. `npm run build` clean; all three endpoints plus the unassigned-client 400 path smoke-tested live through the proxy. [#117](https://github.com/Terrence721/BEX/pull/117) |
+
 ## 🚧 Still to do
 
-**Phase 1 — MVP** ([milestone](https://github.com/Terrence721/BEX/milestone/1), 2 of 6 tracked items done):
+**Phase 1 — MVP** ([milestone](https://github.com/Terrence721/BEX/milestone/1), 3 of 6 tracked items done):
 
 | # | Item | Status |
 | - | - | - |
 | 1 | Scaffold .NET Core solution structure (Strategy Engine, OMS, Risk, Pricing) | **Partially done** — Strategy Engine's Domain layer complete and tested; API layer now complete (3 POST endpoints `/api/market-data` + `/api/quotes` + `/api/executions`, full DI registrations including seeded in-memory `InMemoryStrategyAssignmentRepository`, `AddOpenApi()`/`MapOpenApi()` wiring, JSON string-enum config, and a minimal `InvalidOperationException` → 400 catch-all — [#113](https://github.com/Terrence721/BEX/pull/113)); Application/Infrastructure layers for Strategy Engine, and OMS/Risk/Pricing entirely, still not started — [#8](https://github.com/Terrence721/BEX/issues/8) |
 | 2 | ~~Implement IFxStrategy + MarketMakingStrategy + TwapExecutionStrategy~~ | **Done** — see StrategyEngine.Domain above — [#9](https://github.com/Terrence721/BEX/issues/9) |
 | 3 | ~~Cloud SQL schema + migrations (Instruments, Quotes, Orders, Trades)~~ | **Done** — two versioned migrations, idempotent seeds, hand-rolled `SchemaMigrator` with checksum tracking + drift detection, CLI runner, verified end-to-end against SQL Server 2022 — [#10](https://github.com/Terrence721/BEX/issues/10)/[#115](https://github.com/Terrence721/BEX/pull/115) |
-| 4 | Internal React workbench shell (blotter + strategy console) | Not started — [#11](https://github.com/Terrence721/BEX/issues/11) |
+| 4 | ~~Internal React workbench shell (blotter + strategy console)~~ | **Done** — `ui/workbench` React + Vite + TS SPA: streaming blotter + strategy console, `/api` proxied to the API in dev, endpoints smoke-tested live — [#11](https://github.com/Terrence721/BEX/issues/11)/[#117](https://github.com/Terrence721/BEX/pull/117) |
 | 5 | Terraform base — VPC, GKE cluster, Cloud SQL (single region) | Not started — [#12](https://github.com/Terrence721/BEX/issues/12) |
 | 6 | Internal CI/CD pipeline (Cloud Build → dev → UAT canary → prod) | Not started — [#13](https://github.com/Terrence721/BEX/issues/13) — a basic build-check workflow exists (`build.yml`), but not the full pipeline described here |
 
