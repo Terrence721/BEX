@@ -7,7 +7,14 @@
     <Project Path="src/StrategyEngine/StrategyEngine.Infrastructure/StrategyEngine.Infrastructure.csproj" />
     <Project Path="src/StrategyEngine/StrategyEngine.Migrations/StrategyEngine.Migrations.csproj" />
   </Folder>
+  <Folder Name="/src/OMS/">
+    <Project Path="src/OMS/OMS.Api/OMS.Api.csproj" />
+    <Project Path="src/OMS/OMS.Domain/OMS.Domain.csproj" />
+    <Project Path="src/OMS/OMS.Application/OMS.Application.csproj" />
+    <Project Path="src/OMS/OMS.Infrastructure/OMS.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/StrategyEngine.Domain.Tests/StrategyEngine.Domain.Tests.csproj" />
+    <Project Path="tests/OMS.Domain.Tests/OMS.Domain.Tests.csproj" />
   </Folder>
 </Solution>
