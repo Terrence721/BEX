@@ -13,8 +13,15 @@
     <Project Path="src/OMS/OMS.Application/OMS.Application.csproj" />
     <Project Path="src/OMS/OMS.Infrastructure/OMS.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Risk/">
+    <Project Path="src/Risk/Risk.Api/Risk.Api.csproj" />
+    <Project Path="src/Risk/Risk.Domain/Risk.Domain.csproj" />
+    <Project Path="src/Risk/Risk.Application/Risk.Application.csproj" />
+    <Project Path="src/Risk/Risk.Infrastructure/Risk.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/StrategyEngine.Domain.Tests/StrategyEngine.Domain.Tests.csproj" />
     <Project Path="tests/OMS.Domain.Tests/OMS.Domain.Tests.csproj" />
+    <Project Path="tests/Risk.Domain.Tests/Risk.Domain.Tests.csproj" />
   </Folder>
 </Solution>
