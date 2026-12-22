@@ -1,0 +1,42 @@
+# Consumed by item #13's pipeline and by local dev tooling.
+
+output "gke_cluster_name" {
+  description = "GKE cluster name (kubectl context target)."
+  value       = google_container_cluster.bex.name
+}
+
+output "gke_cluster_endpoint" {
+  description = "Private endpoint of the GKE control plane (VPC-only)."
+  value       = google_container_cluster.bex.endpoint
+}
+
+output "vpc_network_name" {
+  description = "VPC network name."
+  value       = google_compute_network.bex.name
+}
+
+output "sql_instance_name" {
+  description = "Cloud SQL instance name."
+  value       = google_sql_database_instance.bex.name
+}
+
+output "sql_database_name" {
+  description = "Database name on the Cloud SQL instance."
+  value       = google_sql_database.bex.name
+}
+
+output "sql_private_ip" {
+  description = "Private IP of the Cloud SQL instance (VPC-only, no public IP)."
+  value       = google_sql_database_instance.bex.private_ip_address
+}
+
+output "sql_user" {
+  description = "Cloud SQL app/migration user."
+  value       = google_sql_user.bex_app.name
+}
+
+output "sql_connection_string" {
+  description = "Connection string template for the app (password from local tfvars / item #13 Secret Manager)."
+  value       = "${var.sql_user}@tcp://${google_sql_database_instance.bex.private_ip_address}\\${google_sql_database.bex.name}"
+  sensitive   = false
+}
