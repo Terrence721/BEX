@@ -9,8 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="..\Risk.Domain\Risk.Domain.csproj" />
     <ProjectReference Include="..\Risk.Infrastructure\Risk.Infrastructure.csproj" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.1" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
   </ItemGroup>
 
 </Project>

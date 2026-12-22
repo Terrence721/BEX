@@ -9,8 +9,6 @@
   <ItemGroup>
     <ProjectReference Include="..\OMS.Domain\OMS.Domain.csproj" />
     <ProjectReference Include="..\OMS.Infrastructure\OMS.Infrastructure.csproj" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.1" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
   </ItemGroup>
 
 </Project>
