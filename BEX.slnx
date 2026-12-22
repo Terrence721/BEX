@@ -19,9 +19,16 @@
     <Project Path="src/Risk/Risk.Application/Risk.Application.csproj" />
     <Project Path="src/Risk/Risk.Infrastructure/Risk.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/src/Pricing/">
+    <Project Path="src/Pricing/Pricing.Api/Pricing.Api.csproj" />
+    <Project Path="src/Pricing/Pricing.Domain/Pricing.Domain.csproj" />
+    <Project Path="src/Pricing/Pricing.Application/Pricing.Application.csproj" />
+    <Project Path="src/Pricing/Pricing.Infrastructure/Pricing.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/StrategyEngine.Domain.Tests/StrategyEngine.Domain.Tests.csproj" />
     <Project Path="tests/OMS.Domain.Tests/OMS.Domain.Tests.csproj" />
     <Project Path="tests/Risk.Domain.Tests/Risk.Domain.Tests.csproj" />
+    <Project Path="tests/Pricing.Domain.Tests/Pricing.Domain.Tests.csproj" />
   </Folder>
 </Solution>
