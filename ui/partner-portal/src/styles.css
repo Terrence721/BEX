@@ -1,0 +1,9 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: system-ui, sans-serif; background: #f6f7f9; color: #1a1a1a; }
+.app { max-width: 960px; margin: 0 auto; padding: 1rem; }
+.header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.header h1 { font-size: 1.25rem; margin: 0; }
+nav button { margin-left: 0.5rem; padding: 0.4rem 0.8rem; border: 1px solid #ccc; background: #fff; cursor: pointer; border-radius: 4px; }
+nav button.active { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+main { background: #fff; padding: 1rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+pre { background: #f0f0f0; padding: 0.75rem; border-radius: 4px; overflow: auto; }
