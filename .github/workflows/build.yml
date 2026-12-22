@@ -22,7 +22,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: '10.0.x'
+          dotnet-version: '11.0.x'
 
       - name: Restore
         # cspell:ignore slnx
@@ -55,7 +55,7 @@ jobs:
       - name: Verify GCP configuration
         env:
           GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
-          GCP_PROJECT: ${{ vars.GCP_PROJECT }}
+          GCP_PROJECT: ${{ vars['GCP_PROJECT'] }}
         run: |
           if [ -z "$GCP_SA_KEY" ]; then
             echo "::error::GCP_SA_KEY repository secret is not set. Create a service-account key JSON (Cloud Build Editor, Artifact Registry Writer, GKE Developer) and add it at Settings > Secrets and variables > Actions > Secrets."
@@ -77,14 +77,16 @@ jobs:
           version: '>= 480.0.0'
 
       - name: Trigger Cloud Build CI
+        env:
+          GCP_PROJECT: ${{ vars['GCP_PROJECT'] }}
         run: |
           # cspell:ignore cloudbuild
           gcloud builds submit \
             --config=cloudbuild.yaml \
-            --substitutions=_GCP_PROJECT=${{ vars.GCP_PROJECT }},\
+            --substitutions=_GCP_PROJECT=$GCP_PROJECT,\
             _REGION=us-central1,\
             _REPOSITORY=bex-images,\
             _ENVIRONMENT=dev,\
-            _TF_VAR_project_id=${{ vars.GCP_PROJECT }},\
+            _TF_VAR_project_id=$GCP_PROJECT,\
             _TF_VAR_region=us-central1 \
-            --project=${{ vars.GCP_PROJECT }}
+            --project="$GCP_PROJECT"
