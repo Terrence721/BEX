@@ -3,6 +3,8 @@
   <Folder Name="/src/StrategyEngine/">
     <Project Path="src/StrategyEngine/StrategyEngine.Api/StrategyEngine.Api.csproj" />
     <Project Path="src/StrategyEngine/StrategyEngine.Domain/StrategyEngine.Domain.csproj" />
+    <Project Path="src/StrategyEngine/StrategyEngine.Infrastructure/StrategyEngine.Infrastructure.csproj" />
+    <Project Path="src/StrategyEngine/StrategyEngine.Migrations/StrategyEngine.Migrations.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/StrategyEngine.Domain.Tests/StrategyEngine.Domain.Tests.csproj" />
