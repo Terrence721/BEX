@@ -5,8 +5,13 @@ using BEX.Analytics.Domain;
 public sealed class TcaService : ITcaService
 {
     private readonly ITcaRepository _repo;
+    private readonly ITcaEventPublisher? _tcaEventPublisher;
 
-    public TcaService(ITcaRepository repo) => _repo = repo;
+    public TcaService(ITcaRepository repo, ITcaEventPublisher? tcaEventPublisher = null)
+    {
+        _repo = repo;
+        _tcaEventPublisher = tcaEventPublisher;
+    }
 
     public Task<TcaRecord> RecordAsync(
         string tradeId,
@@ -21,6 +26,7 @@ public sealed class TcaService : ITcaService
     {
         var record = new TcaRecord(tradeId, orderId, clientId, instrumentId, arrivalPrice, executionPrice, quantity, commission, DateTimeOffset.UtcNow);
         _repo.Add(record);
+        Publish(record);
         return Task.FromResult(record);
     }
 
@@ -32,6 +38,13 @@ public sealed class TcaService : ITcaService
 
     public Task<IReadOnlyList<TcaRecord>> GetByClientAsync(string clientId, CancellationToken ct = default)
         => Task.FromResult(_repo.GetByClient(clientId));
+
+    /// <summary>
+    /// Streams a recorded TCA event into the analytics backbone (Phase 6.4). The
+    /// publisher is optional — when the service is constructed without one (the
+    /// pre-6.4 shape) nothing is emitted.
+    /// </summary>
+    private void Publish(TcaRecord record) => _tcaEventPublisher?.Publish(TcaEvent.From(record));
 
     private static TcaSummary BuildSummary(string key, IReadOnlyList<TcaRecord> records)
     {

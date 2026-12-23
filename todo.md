@@ -1,6 +1,6 @@
 # 📝 TODO
 
-**Last Updated:** December 23, 2026 (Phase 6.3 Pub/Sub → BigQuery streaming in progress)
+**Last Updated:** December 23, 2026 (Phase 6.4 Looker Studio TCA dashboards in progress; 6.1–6.3 done)
 
 **Phase 1 — MVP:** All 6 items complete (Strategy Engine Domain + Api, Cloud SQL schema/migrations, React workbench, Terraform base, CI/CD pipeline, OMS/Risk/Pricing scaffolds). .NET 11.0 build clean, 56/56 tests passing across all projects.
 
@@ -12,7 +12,7 @@
 | 8 | Phase 3 — Third-party GA: Apigee production tier, FIX connectivity, full strategy catalog (VWAP, Iceberg, LastLook), canary strategy promotion | **Done** |
 | 9 | Phase 4 — Scale: multi-region active/active evaluation, corporate hedging programs, expanded partner tiering | **Done** |
 | 10 | Phase 5 — Risk & pricing completeness (5.1–5.5) + Apigee partner-tier reconciliation | **Done** |
-| 11 | Phase 6 — TCA / analytics: `Analytics` bounded context **done** (#150, Phase 6.1); workbench TCA tab **done** (#151, Phase 6.2); Pub/Sub → BigQuery streaming **in progress** (Phase 6.3); Looker Studio dashboards **not started** | **In progress** |
+| 11 | Phase 6 — TCA / analytics: `Analytics` bounded context **done** (#150, Phase 6.1); workbench TCA tab **done** (#151, Phase 6.2); Pub/Sub → BigQuery streaming **done** (#152, Phase 6.3); Looker Studio TCA + strategy-performance dashboards **in progress** (Phase 6.4) | **In progress** |
 
 ---
 
@@ -103,17 +103,27 @@
 - `ui/workbench/src/styles.css`: `.summary` block styling
 - PR #151 merged: `feat(workbench): TCA monitor tab wired to Analytics.Api (Phase 6.2)`
 
-## 🚧 In progress — Phase 6.3 Pub/Sub → BigQuery streaming
-- `infra/analytics-streaming.tf` (new): Pub/Sub topic `bex-trade-events` + managed streaming subscription + managed BigQuery destination (`google_bigquery_subscription`, JSON input, 30-day ttl) into `bex_analytics` dataset + dedicated `bex-analytics` service account with a topic-scoped `roles/pubsub.publisher` grant; outputs for `trade_events_topic` / `analytics_dataset`
+## ✅ Done — Phase 6.3 Pub/Sub → BigQuery streaming
+- `infra/analytics-streaming.tf` (new): Pub/Sub topic `bex-trade-events` + managed streaming subscription + managed BigQuery destination into the `bex_analytics` dataset + dedicated `bex-analytics` service account with a topic-scoped `roles/pubsub.publisher` grant; outputs for `trade_events_topic` / `analytics_dataset`
 - `src/OMS/OMS.Domain/TradeEvent.cs` (new): the Pub/Sub wire contract (JSON property names are the BigQuery ingest shape), with `TradeEvent.From(ExecutionReport)` mapping (price = avg→last, qty = cum→open, status/side as enum strings)
 - `src/OMS/OMS.Domain/ITradeEventPublisher.cs` (new): GCP-free publish port; production swaps the double for the Pub/Sub publisher once item #13's workload-identity pipeline lands
 - `src/OMS/OMS.Infrastructure/Publishers/InMemoryTradeEventPublisher.cs` (new): captures published events for callers + tests
 - `src/OMS/OMS.Application/OrderService.cs`: optional `ITradeEventPublisher?` dependency (pre-6.3 constructor shape still compiles); emits a TradeEvent after each execution-report persist (submit / cancel / replace)
 - `src/OMS/OMS.Infrastructure/DependencyInjection.cs`: registered `ITradeEventPublisher` → in-memory publisher
-- `tests/BEX.Integration.Tests/AnalyticsStreamingTests.cs` (new): Terraform invariants against `infra/analytics-streaming.tf` (topic → streaming subscription → BigQuery JSON destination → dataset → publisher grant) + producer tests (OrderService emits per lifecycle transition; TradeEvent.From mapping)
+- `tests/BEX.Integration.Tests/AnalyticsStreamingTests.cs` (new): Terraform invariants against `infra/analytics-streaming.tf` + producer tests (OrderService emits per lifecycle transition; TradeEvent.From mapping)
+- PR #152 merged: `feat(oms,infra): Pub/Sub → BigQuery streaming analytics backbone (Phase 6.3)`
+
+## 🚧 In progress — Phase 6.4 Looker Studio TCA + strategy-performance dashboards
+- `src/Analytics/Analytics.Domain/TcaEvent.cs` (new): TCA event Pub/Sub wire contract (`TcaEvent.From(TcaRecord)` carries slippage-bps / implementation-shortfall pre-computed so the BigQuery dashboards only aggregate)
+- `src/Analytics/Analytics.Domain/ITcaEventPublisher.cs` (new): GCP-free TCA publish port, mirroring the OMS `ITradeEventPublisher`
+- `src/Analytics/Analytics.Infrastructure/Publishers/InMemoryTcaEventPublisher.cs` (new): in-memory double; registered in `Analytics.Infrastructure/DependencyInjection.cs`
+- `src/Analytics/Analytics.Application/TcaService.cs`: optional `ITcaEventPublisher?` dependency (the single-arg shape used by `TcaFlowTests` still compiles); streams a `TcaEvent` on every recorded fill
+- `infra/looker-dashboards.tf` (new): `bex-tca-events` Pub/Sub topic + the topic-scoped `roles/pubsub.publisher` grant on the `bex-analytics` service account + a dataset-scoped `roles/bigquery.dataViewer` grant on `bex_analytics` so the Looker Studio connection can read the streamed events; `tca_events_topic` output. (The managed BigQuery streaming destination is created in the console, and the Looker Studio dashboards themselves are wired up against the committed SQL — the pinned Terraform provider exposes no Looker Studio / `google_bigquery_subscription` resources.)
+- `dashboards/` (new): version-controlled dashboard query model — `README.md` (data path + wiring) and the BigQuery queries `tca_by_client.sql`, `tca_by_instrument.sql`, `tca_daily_trend.sql`, `strategy_performance_by_client.sql`, all reading `bex_analytics`
+- `tests/BEX.Integration.Tests/TcaDashboardTests.cs` (new): producer tests (TcaService streams per fill; optional-publisher shape; `TcaEvent.From` mapping) + Terraform invariants against `infra/looker-dashboards.tf` + the `dashboards/` SQL/README assertions
 
 ### Remaining for Phase 6
-- [ ] Looker Studio TCA + strategy-performance dashboards (read `bex_analytics`)
+- [ ] Looker Studio TCA + strategy-performance dashboards (read `bex_analytics`) — query model + data access committed; point the Looker Studio dashboards at `dashboards/*.sql` (GCP console)
 - [x] Live BigQuery/Pub/Sub streaming backbone (done in Phase 6.3 — topic/subscription/destination; GCP Pub/Sub SDK producer lands with item #13's workload-identity pipeline)
 - [x] Workbench tab for TCA (done in Phase 6.2, #151)
 
