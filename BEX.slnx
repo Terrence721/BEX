@@ -31,5 +31,10 @@
     <Project Path="tests/Risk.Domain.Tests/Risk.Domain.Tests.csproj" />
     <Project Path="tests/Pricing.Domain.Tests/Pricing.Domain.Tests.csproj" />
     <Project Path="tests/BEX.Integration.Tests/BEX.Integration.Tests.csproj" />
+    <Project Path="src/Analytics/Analytics.Domain/Analytics.Domain.csproj" />
+    <Project Path="src/Analytics/Analytics.Application/Analytics.Application.csproj" />
+    <Project Path="src/Analytics/Analytics.Infrastructure/Analytics.Infrastructure.csproj" />
+    <Project Path="src/Analytics/Analytics.Api/Analytics.Api.csproj" />
+    <Project Path="tests/Analytics.Domain.Tests/Analytics.Domain.Tests.csproj" />
   </Folder>
 </Solution>

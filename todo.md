@@ -1,10 +1,10 @@
 # 📝 TODO
 
-**Last Updated:** December 23, 2026 (Phase 5 + Apigee reconciliation complete)
+**Last Updated:** December 23, 2026 (Phase 6 TCA / analytics in progress)
 
 **Phase 1 — MVP:** All 6 items complete (Strategy Engine Domain + Api, Cloud SQL schema/migrations, React workbench, Terraform base, CI/CD pipeline, OMS/Risk/Pricing scaffolds). .NET 11.0 build clean, 56/56 tests passing across all projects.
 
-**Phases 2-4:** All complete and merged.
+**Phases 2-5:** All complete and merged.
 
 | # | Item | Status |
 | - | - | - |
@@ -12,6 +12,7 @@
 | 8 | Phase 3 — Third-party GA: Apigee production tier, FIX connectivity, full strategy catalog (VWAP, Iceberg, LastLook), canary strategy promotion | **Done** |
 | 9 | Phase 4 — Scale: multi-region active/active evaluation, corporate hedging programs, expanded partner tiering | **Done** |
 | 10 | Phase 5 — Risk & pricing completeness (5.1–5.5) + Apigee partner-tier reconciliation | **Done** |
+| 11 | Phase 6 — TCA / analytics: `Analytics` bounded context (domain + application + in-memory infra + API + integration tests) **in progress**; Looker Studio dashboards + live BigQuery/Pub/Sub streaming **not started** | **In progress** |
 
 ---
 
@@ -80,6 +81,22 @@
 
 ## ✅ Done — Phase 4.3 Apigee reconciliation (PR #148)
 - `apigee/.../RateLimit.xml` + `SetPartnerTier.js` brought onto `main` (Bronze/Silver/Gold quotas aligned with OMS `ClientType`)
+
+---
+
+## 🚧 In progress — Phase 6.1 TCA / Analytics bounded context
+- `src/Analytics/Analytics.Domain/TcaRecord.cs`: `TcaRecord` (slippage, slippage-bps, implementation shortfall, shortfall-bps) + `TcaSummary` + `ITcaRepository`
+- `src/Analytics/Analytics.Application/`: `ITcaService`/`TcaService` (record + per-client/instrument summaries) + DI
+- `src/Analytics/Analytics.Infrastructure/`: `InMemoryTcaRepository` + DI
+- `src/Analytics/Analytics.Api/`: `POST /api/analytics/tca`, `GET /api/analytics/tca/client/{clientId}`, `GET .../client/{clientId}/summary`, `GET .../instrument/{instrumentId}/summary`
+- `tests/Analytics.Domain.Tests/TcaTests.cs`: 3 domain/service tests
+- `tests/BEX.Integration.Tests/TcaFlowTests.cs` + `InMemoryTcaRepository`: 3 integration tests (recording, aggregation, client filtering)
+- Solution registered in `BEX.slnx`; full build clean; 107/107 tests passing across all six test projects
+
+### Remaining for Phase 6
+- [ ] Live BigQuery/Pub/Sub streaming (trade events → BigQuery dataset, TCA queries same-day per design doc)
+- [ ] Looker Studio TCA + strategy-performance dashboards
+- [ ] Workbench tab for TCA (mirrors `RiskBreaches.tsx` pattern)
 
 ---
 - `.vscode/settings.json` should NOT be committed — already gitignored/excluded
