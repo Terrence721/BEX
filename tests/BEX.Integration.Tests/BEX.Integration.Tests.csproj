@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- cspell:disable-next-line -->
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- cspell:disable-next-line -->
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\OMS\OMS.Application\OMS.Application.csproj" />
+    <ProjectReference Include="..\..\src\OMS\OMS.Domain\OMS.Domain.csproj" />
+    <ProjectReference Include="..\..\src\OMS\OMS.Infrastructure\OMS.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Risk\Risk.Application\Risk.Application.csproj" />
+    <ProjectReference Include="..\..\src\Risk\Risk.Domain\Risk.Domain.csproj" />
+    <ProjectReference Include="..\..\src\StrategyEngine\StrategyEngine.Application\StrategyEngine.Application.csproj" />
+    <ProjectReference Include="..\..\src\StrategyEngine\StrategyEngine.Domain\StrategyEngine.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

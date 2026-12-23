@@ -30,5 +30,6 @@
     <Project Path="tests/OMS.Domain.Tests/OMS.Domain.Tests.csproj" />
     <Project Path="tests/Risk.Domain.Tests/Risk.Domain.Tests.csproj" />
     <Project Path="tests/Pricing.Domain.Tests/Pricing.Domain.Tests.csproj" />
+    <Project Path="tests/BEX.Integration.Tests/BEX.Integration.Tests.csproj" />
   </Folder>
 </Solution>

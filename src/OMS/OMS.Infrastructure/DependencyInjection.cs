@@ -3,6 +3,7 @@ using BEX.OMS.Infrastructure.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
+
 namespace BEX.OMS.Infrastructure;
 
 /// <summary>
@@ -23,6 +24,7 @@ public static class DependencyInjection
         // Repository implementations — Cloud SQL replaces the in-memory repository.
         services.AddScoped(sp => new SqlOrderRepository(connectionString));
         services.AddScoped(sp => new SqlExecutionReportRepository(connectionString));
+        services.AddScoped<IClientRepository, InMemoryClientRepository>();
 
         return services;
     }
