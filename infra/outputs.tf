@@ -59,3 +59,17 @@ output "dr_region" {
   description = "Disaster-recovery region."
   value       = var.dr_region
 }
+
+# cSpell:ignore pubsub
+
+output "trade_events_topic" {
+  description = "Pub/Sub topic the OMS publishes trade events into (Phase 6.3)."
+  value       = google_pubsub_topic.bex_trade_events.name
+}
+
+# cSpell:ignore bigquery
+
+output "analytics_dataset" {
+  description = "BigQuery dataset receiving streamed trade events (Phase 6.3)."
+  value       = google_bigquery_dataset.bex_analytics.dataset_id
+}
