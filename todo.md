@@ -1,6 +1,6 @@
 # 📝 TODO
 
-**Last Updated:** December 23, 2026 (Phase 6 TCA / analytics in progress)
+**Last Updated:** December 23, 2026 (Phase 6.2 workbench TCA tab in progress)
 
 **Phase 1 — MVP:** All 6 items complete (Strategy Engine Domain + Api, Cloud SQL schema/migrations, React workbench, Terraform base, CI/CD pipeline, OMS/Risk/Pricing scaffolds). .NET 11.0 build clean, 56/56 tests passing across all projects.
 
@@ -12,7 +12,7 @@
 | 8 | Phase 3 — Third-party GA: Apigee production tier, FIX connectivity, full strategy catalog (VWAP, Iceberg, LastLook), canary strategy promotion | **Done** |
 | 9 | Phase 4 — Scale: multi-region active/active evaluation, corporate hedging programs, expanded partner tiering | **Done** |
 | 10 | Phase 5 — Risk & pricing completeness (5.1–5.5) + Apigee partner-tier reconciliation | **Done** |
-| 11 | Phase 6 — TCA / analytics: `Analytics` bounded context (domain + application + in-memory infra + API + integration tests) **in progress**; Looker Studio dashboards + live BigQuery/Pub/Sub streaming **not started** | **In progress** |
+| 11 | Phase 6 — TCA / analytics: `Analytics` bounded context **done** (#150, Phase 6.1); workbench TCA tab **in progress** (Phase 6.2); Looker Studio dashboards + live BigQuery/Pub/Sub streaming **not started** | **In progress** |
 
 ---
 
@@ -84,7 +84,7 @@
 
 ---
 
-## 🚧 In progress — Phase 6.1 TCA / Analytics bounded context
+## ✅ Done — Phase 6.1 TCA / Analytics bounded context
 - `src/Analytics/Analytics.Domain/TcaRecord.cs`: `TcaRecord` (slippage, slippage-bps, implementation shortfall, shortfall-bps) + `TcaSummary` + `ITcaRepository`
 - `src/Analytics/Analytics.Application/`: `ITcaService`/`TcaService` (record + per-client/instrument summaries) + DI
 - `src/Analytics/Analytics.Infrastructure/`: `InMemoryTcaRepository` + DI
@@ -92,6 +92,15 @@
 - `tests/Analytics.Domain.Tests/TcaTests.cs`: 3 domain/service tests
 - `tests/BEX.Integration.Tests/TcaFlowTests.cs` + `InMemoryTcaRepository`: 3 integration tests (recording, aggregation, client filtering)
 - Solution registered in `BEX.slnx`; full build clean; 107/107 tests passing across all six test projects
+- PR #150 merged: `feat(analytics): TCA bounded context with recording, summaries and API (Phase 6.1)`
+
+## 🚧 In progress — Phase 6.2 Workbench TCA tab
+- `ui/workbench/src/components/TcaMetrics.tsx`: per-client TCA monitor — records table (time, trade, instrument, arrival/exec, slippage bps, shortfall, commission) with instrument filter, summary block (avg slippage bps, totals, trade count), and a "Record fill" push form (mirrors the Blotter form + RiskBreaches table pattern)
+- `ui/workbench/src/api.ts`: `recordTca` / `getTcaByClient` / `getTcaSummaryByClient` / `getTcaSummaryByInstrument` against the Analytics.Api endpoints
+- `ui/workbench/src/types.ts`: `TcaRecord` / `TcaSummary` / `RecordTcaRequest` wire types mirroring the Analytics domain records
+- `ui/workbench/src/App.tsx`: TCA tab added to the nav
+- `ui/workbench/vite.config.ts`: `/api/analytics` proxied to the Analytics.Api on `:5001` (more specific than the `:5000` StrategyEngine proxy)
+- `ui/workbench/src/styles.css`: `.summary` block styling
 
 ### Remaining for Phase 6
 - [ ] Live BigQuery/Pub/Sub streaming (trade events → BigQuery dataset, TCA queries same-day per design doc)
