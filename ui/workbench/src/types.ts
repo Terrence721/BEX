@@ -48,6 +48,47 @@ export interface ExecutionPlan {
   rejectionReason: string | null;
 }
 
+// POST /api/analytics/tca request -> TcaRecord (Analytics.Api, Phase 6.1)
+export interface RecordTcaRequest {
+  tradeId: string;
+  orderId: string;
+  clientId: string;
+  instrumentId: string;
+  arrivalPrice: number;
+  executionPrice: number;
+  quantity: number;
+  commission: number;
+}
+
+// Analytics.Domain TcaRecord — computed slippage/shortfall properties travel on the wire
+export interface TcaRecord {
+  tradeId: string;
+  orderId: string;
+  clientId: string;
+  instrumentId: string;
+  arrivalPrice: number;
+  executionPrice: number;
+  quantity: number;
+  commission: number;
+  executedAtUtc: string;
+  executedAt: string;
+  slippage: number;
+  slippageBps: number;
+  implementationShortfall: number;
+  implementationShortfallBps: number;
+}
+
+// Analytics.Domain TcaSummary
+export interface TcaSummary {
+  key: string;
+  tradeCount: number;
+  averageSlippageBps: number;
+  totalImplementationShortfall: number;
+  totalCommission: number;
+  fromUtc: string;
+  toUtc: string;
+}
+
 // 400 body from the API's catch-all middleware
 export interface ApiError {
   error: string;
