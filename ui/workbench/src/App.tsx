@@ -3,8 +3,9 @@ import Blotter from './components/Blotter';
 import StrategyConsole from './components/StrategyConsole';
 import RiskBreaches from './components/RiskBreaches';
 import TcaMetrics from './components/TcaMetrics';
+import Compliance from './components/Compliance';
 
-type Tab = 'blotter' | 'strategies' | 'risk' | 'tca';
+type Tab = 'blotter' | 'strategies' | 'risk' | 'tca' | 'compliance';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('blotter');
@@ -13,7 +14,7 @@ export default function App() {
     <div className="workbench">
       <header>
         <h1>BEX Workbench</h1>
-        <p>Internal trading &amp; strategy-management surface — blotter, strategy console, risk monitoring, and TCA.</p>
+        <p>Internal trading &amp; strategy-management surface — blotter, strategy console, risk monitoring, TCA, and compliance surveillance.</p>
         <nav>
           <button className={tab === 'blotter' ? 'active' : ''} onClick={() => setTab('blotter')}>
             Blotter
@@ -27,6 +28,9 @@ export default function App() {
           <button className={tab === 'tca' ? 'active' : ''} onClick={() => setTab('tca')}>
             TCA
           </button>
+          <button className={tab === 'compliance' ? 'active' : ''} onClick={() => setTab('compliance')}>
+            Compliance
+          </button>
         </nav>
       </header>
       <main className="panes">
@@ -34,6 +38,7 @@ export default function App() {
         {tab === 'strategies' && <StrategyConsole />}
         {tab === 'risk' && <RiskBreaches />}
         {tab === 'tca' && <TcaMetrics />}
+        {tab === 'compliance' && <Compliance />}
       </main>
     </div>
   );

@@ -130,4 +130,26 @@
 - [x] Workbench tab for TCA (done in Phase 6.2, #151)
 
 ---
+
+## ✅ Done — Phase 7 Compliance / Surveillance
+
+### BEX.Compliance bounded context
+- `src/Compliance/Compliance.Domain/SurveillanceAlert.cs`: `SurveillanceAlert` record (alertId, orderId, clientId, instrumentId, ruleId, checkType, severity, reason, limitValue, actualValue, DetectedAtUtc, DetectedAt fallback, IsAcknowledged) + `SurveillanceSeverity` enum (Warning | Critical)
+- `src/Compliance/Compliance.Domain/ISurveillanceRepository.cs`: `ISurveillanceRepository` interface
+- `src/Compliance/Compliance.Application/ISurveillanceService.cs`: `RecordAlertAsync`, `GetAlertsByClientAsync`, `GetAlertsBySeverityAsync`, `GetAlertsByCheckTypeAsync`, `GetUnacknowledgedAlertsAsync`, `AcknowledgeAlertAsync`
+- `src/Compliance/Compliance.Application/SurveillanceService.cs`: in-memory-backed service implementation
+- `src/Compliance/Compliance.Infrastructure/InMemorySurveillanceRepository.cs`: in-memory repository double
+- `src/Compliance/Compliance.Infrastructure/DependencyInjection.cs`: registered `ISurveillanceRepository` → `InMemorySurveillanceRepository`
+- `src/Compliance/Compliance.Application/DependencyInjection.cs`: registered `ISurveillanceService` → `SurveillanceService`
+- `src/Compliance/Compliance.Api/Program.cs`: minimal API host
+- `src/Compliance/Compliance.Api/ComplianceEndpoints.cs`: `POST /api/compliance/alerts`, `GET /api/compliance/alerts/client/{clientId}`, `GET .../severity/{severity}`, `GET .../checktype/{checkType}`, `GET .../unacknowledged`, `POST .../{alertId}/acknowledge`
+
+### Workbench Compliance tab
+- `ui/workbench/src/components/Compliance.tsx`: unacknowledged-surveillance-alert table (time, severity, client, instrument, rule, check, reason, Ack action) + push form to record a new alert
+- `ui/workbench/src/App.tsx`: `compliance` added to `Tab` type, nav button, tab rendering
+- `ui/workbench/src/api.ts`: `recordAlert`, `getUnacknowledgedAlerts`, `getAlertsByClient`, `getAlertsBySeverity`, `getAlertsByCheckType`, `acknowledgeAlert`
+- `ui/workbench/src/types.ts`: `SurveillanceAlert` / `RecordAlertRequest` wire types mirroring the Compliance domain records
+- `ui/workbench/src/styles.css`: `.critical` row highlight
+
+---
 - `.vscode/settings.json` should NOT be committed — already gitignored/excluded

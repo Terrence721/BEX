@@ -4,7 +4,9 @@ import type {
   ExecutionRequestDto,
   Quote,
   QuoteRequestDto,
+  RecordAlertRequest,
   RecordTcaRequest,
+  SurveillanceAlert,
   TcaRecord,
   TcaSummary,
   TickDto,
@@ -51,3 +53,24 @@ export const getTcaSummaryByClient = (clientId: string) =>
 
 export const getTcaSummaryByInstrument = (instrumentId: string) =>
   get<TcaSummary>(`/api/analytics/tca/instrument/${encodeURIComponent(instrumentId)}/summary`);
+
+// Compliance.Api (Phase 7) — trade surveillance alerts. Routes through the same
+// /api proxy (port 5000) as StrategyEngine; no separate proxy entry needed.
+export const recordAlert = (req: RecordAlertRequest) =>
+  post<SurveillanceAlert>('/api/compliance/alerts', req);
+
+export const getUnacknowledgedAlerts = () =>
+  get<SurveillanceAlert[]>('/api/compliance/alerts/unacknowledged');
+
+export const getAlertsByClient = (clientId: string) =>
+  get<SurveillanceAlert[]>(`/api/compliance/alerts/client/${encodeURIComponent(clientId)}`);
+
+export const getAlertsBySeverity = (severity: 'Warning' | 'Critical') =>
+  get<SurveillanceAlert[]>(`/api/compliance/alerts/severity/${encodeURIComponent(severity)}`);
+
+// cSpell:ignore checktype
+export const getAlertsByCheckType = (checkType: string) =>
+  get<SurveillanceAlert[]>(`/api/compliance/alerts/checktype/${encodeURIComponent(checkType)}`);
+
+export const acknowledgeAlert = (alertId: string) =>
+  post<void>(`/api/compliance/alerts/${encodeURIComponent(alertId)}/acknowledge`, undefined);
