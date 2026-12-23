@@ -89,6 +89,35 @@ export interface TcaSummary {
   toUtc: string;
 }
 
+// Compliance.Domain SurveillanceAlert / RecordAlertRequest (Compliance.Api, Phase 7)
+// Enums travel as strings on the wire (JsonStringEnumConverter), so severity is a string union.
+export interface SurveillanceAlert {
+  alertId: string;
+  orderId: string;
+  clientId: string;
+  instrumentId: string;
+  ruleId: string;
+  checkType: string;
+  severity: 'Warning' | 'Critical';
+  reason: string;
+  limitValue: number;
+  actualValue: number;
+  detectedAt: string; // DateTimeOffset ISO-8601
+  isAcknowledged: boolean;
+}
+
+export interface RecordAlertRequest {
+  orderId: string;
+  clientId: string;
+  instrumentId: string;
+  ruleId: string;
+  checkType: string;
+  severity: 'Warning' | 'Critical';
+  reason: string;
+  limitValue: number;
+  actualValue: number;
+}
+
 // 400 body from the API's catch-all middleware
 export interface ApiError {
   error: string;
