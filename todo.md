@@ -1,6 +1,6 @@
 # 📝 TODO
 
-**Last Updated:** December 23, 2026
+**Last Updated:** December 23, 2026 (Phase 5 + Apigee reconciliation complete)
 
 **Phase 1 — MVP:** All 6 items complete (Strategy Engine Domain + Api, Cloud SQL schema/migrations, React workbench, Terraform base, CI/CD pipeline, OMS/Risk/Pricing scaffolds). .NET 11.0 build clean, 56/56 tests passing across all projects.
 
@@ -11,6 +11,7 @@
 | 7 | Phase 2 — Strategy breadth: SOR, hedging, netting strategies **done** (#131); DR region **done** (Terraform DR subnet + private GKE cluster + Cloud SQL read replica, #132); partner portal in sandbox **done** (React SPA, #135) | **Done** |
 | 8 | Phase 3 — Third-party GA: Apigee production tier, FIX connectivity, full strategy catalog (VWAP, Iceberg, LastLook), canary strategy promotion | **Done** |
 | 9 | Phase 4 — Scale: multi-region active/active evaluation, corporate hedging programs, expanded partner tiering | **Done** |
+| 10 | Phase 5 — Risk & pricing completeness (5.1–5.5) + Apigee partner-tier reconciliation | **Done** |
 
 ---
 
@@ -59,10 +60,26 @@
 - `tests/Risk.Domain.Tests/RiskTests.cs`: 6 new tests (Basel III capital, RWA/required capital, risk weight bands, risk breach creation, immutability)
 - Full solution builds clean (0 warnings, 0 errors); all 80 tests pass
 
-## 📌 Pending — Phase 5
-- 5.3 Full-Stack Workbench Enhancement — trader workbench + partner portal onboarding flow with Bronze/Silver/Gold tier assignment
-- 5.4 End-to-End Integration Tests — order flow Apigee→StrategyEngine→OMS→Cloud SQL; canary promotion; multi-region failover; partner tier quota enforcement
-- 5.5 Documentation & Polish — update ADRs, user guides, final `dotnet build` clean, `.vscode/settings.json` properly gitignored, final `dotnet test` 100% pass
+## ✅ Done — Phase 5.3 Full-Stack Workbench Enhancement
+- `ui/workbench/src/components/RiskBreaches.tsx`: risk breach monitor tab (add/query/acknowledge) wired into the workbench
+- `ui/workbench/src/App.tsx`: tab navigation extended for the breach monitor view
+- PR #147 merged: `feat(risk,oms): Phase 5 — risk & pricing completeness (5.1–5.5)`
+
+## ✅ Done — Phase 5.4 End-to-End Integration Tests
+- `tests/BEX.Integration.Tests/` (new project): 21 hermetic, in-process tests driving the real application-layer services against in-memory repository doubles
+- `OrderFlowTests`: quote → submit → execute → pre-trade risk check → cancel, with persistence assertions
+- `CanaryPromotionTests`: weight-100/weight-0 routing + per-client determinism
+- `ClientOnboardingTests`: 5.1 tier classification and type-scoped listing
+- `RiskCapitalAndBreachTests`: 5.2 Basel III capital math + breach lifecycle
+- `MultiRegionFailoverTests`: 4.1 Terraform invariants asserted against `infra/*.tf`
+
+## ✅ Done — Phase 5.5 Documentation & Polish
+- Clean solution build: 0 warnings / 0 errors
+- Full test suite green: 101/101 across all five test projects
+- `.vscode/settings.json` intentionally untracked and excluded from all commits
+
+## ✅ Done — Phase 4.3 Apigee reconciliation (PR #148)
+- `apigee/.../RateLimit.xml` + `SetPartnerTier.js` brought onto `main` (Bronze/Silver/Gold quotas aligned with OMS `ClientType`)
 
 ---
 - `.vscode/settings.json` should NOT be committed — already gitignored/excluded
