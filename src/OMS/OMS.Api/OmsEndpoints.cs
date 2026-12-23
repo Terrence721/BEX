@@ -77,6 +77,54 @@ public static class OmsEndpoints
         .WithName("GetOpenOrdersByClient")
         .Produces<IEnumerable<Order>>(StatusCodes.Status200OK);
 
+        // Onboard a new client
+        app.MapPost("/api/oms/clients", async (OnboardClientDto dto, IClientService clientService) =>
+        {
+            var client = await clientService.OnboardClientAsync(dto.ClientId, dto.Name, dto.Type,
+                dto.CountryCode, dto.TaxId);
+            return Results.Created($"/api/oms/clients/{client.ClientId}", client);
+        })
+        .WithName("OnboardClient")
+        .Produces<Client>(StatusCodes.Status201Created)
+        .Produces(StatusCodes.Status400BadRequest);
+
+        // Get a client by ID
+        app.MapGet("/api/oms/clients/{clientId}", async (string clientId, IClientService clientService) =>
+        {
+            var client = await clientService.GetClientAsync(clientId);
+            return client is not null ? Results.Ok(client) : Results.NotFound();
+        })
+        .WithName("GetClient")
+        .Produces<Client>(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status404NotFound);
+
+        // Update an existing client
+        app.MapPut("/api/oms/clients/{clientId}", async (string clientId, UpdateClientDto dto, IClientService clientService) =>
+        {
+            try
+            {
+                var client = await clientService.UpdateClientAsync(clientId, dto.Name, dto.Type,
+                    dto.CountryCode, dto.TaxId, dto.IsActive);
+                return Results.Ok(client);
+            }
+            catch (InvalidOperationException)
+            {
+                return Results.NotFound();
+            }
+        })
+        .WithName("UpdateClient")
+        .Produces<Client>(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status404NotFound);
+
+        // Get all clients of a given type
+        app.MapGet("/api/oms/clients", static async ([Microsoft.AspNetCore.Mvc.FromQuery] ClientType type, IClientService clientService) =>
+        {
+            var clients = await clientService.GetClientsByTypeAsync(type);
+            return Results.Ok(clients);
+        })
+        .WithName("GetClientsByType")
+        .Produces<IEnumerable<Client>>(StatusCodes.Status200OK);
+
         // Get execution reports for an order
         app.MapGet("/api/oms/orders/{orderId}/executions", async (string orderId, IExecutionReportService executionReportService) =>
         {
@@ -112,4 +160,18 @@ public static class OmsEndpoints
     public sealed record ReplaceOrderDto(
         decimal NewQty,
         decimal? NewLimitPrice = null);
+
+    public sealed record OnboardClientDto(
+        string ClientId,
+        string Name,
+        ClientType Type,
+        string? CountryCode = null,
+        string? TaxId = null);
+
+    public sealed record UpdateClientDto(
+        string? Name = null,
+        ClientType? Type = null,
+        string? CountryCode = null,
+        string? TaxId = null,
+        bool? IsActive = null);
 }

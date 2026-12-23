@@ -16,3 +16,24 @@ public enum OrderStatus
     PendingCancel,
     PendingReplace
 }
+
+/// <summary>
+/// Client classification for regulatory and tiering purposes.
+/// </summary>
+public enum ClientType
+{
+    /// <summary>
+    /// Institutional client (e.g., hedge fund, bank, pension fund).
+    /// </summary>
+    Institutional,
+
+    /// <summary>
+    /// Corporate client (company treasury, enterprise FX desk).
+    /// </summary>
+    Corporate,
+
+    /// <summary>
+    /// Retail client (individual trader).
+    /// </summary>
+    Retail
+}
