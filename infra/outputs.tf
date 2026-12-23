@@ -73,3 +73,10 @@ output "analytics_dataset" {
   description = "BigQuery dataset receiving streamed trade events (Phase 6.3)."
   value       = google_bigquery_dataset.bex_analytics.dataset_id
 }
+
+# cSpell:ignore pubsub
+
+output "tca_events_topic" {
+  description = "Pub/Sub topic the Analytics service publishes TCA events into (Phase 6.4)."
+  value       = google_pubsub_topic.bex_tca_events.name
+}
