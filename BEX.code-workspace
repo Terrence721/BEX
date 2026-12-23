@@ -22,7 +22,10 @@
 		"markdown.mermaid.enabled": true,
 		"json.schemaDownload.trustedDomains": {
 			"https://xunit.net/": true
-		}
+		},
+		"cSpell.words": [
+			"EURUSD"
+		]
 	},
 	"extensions": {
 		"recommendations": [
