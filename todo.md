@@ -148,5 +148,5 @@ One PR per file, each verified building clean before merge. Full file/PR/commit 
 | # | Item | Status |
 | - | - | - |
 | 7 | [Phase 2 — Strategy breadth](https://github.com/Terrence721/BEX/milestone/2) — SOR, hedging, netting strategies **done** (#131); DR region **done** (Terraform DR subnet + private GKE cluster + Cloud SQL read replica, #132); partner portal in sandbox **done** (React SPA, #135) | **Done** |
-| 8 | [Phase 3 — Third-party GA](https://github.com/Terrence721/BEX/milestone/3) — Apigee production tier, FIX connectivity, full strategy catalog **done** (VWAP, Iceberg, LastLook with 50 tests), canary strategy promotion | In progress |
+| 8 | [Phase 3 — Third-party GA](https://github.com/Terrence721/BEX/milestone/3) — Apigee production tier, FIX connectivity, full strategy catalog (VWAP, Iceberg, LastLook), canary strategy promotion | **Done** |
 | 9 | [Phase 4 — Scale](https://github.com/Terrence721/BEX/milestone/4) — multi-region active/active evaluation, corporate hedging programs, expanded partner tiering | Backlog |
