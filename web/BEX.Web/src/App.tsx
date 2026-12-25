@@ -1,0 +1,772 @@
+// cspell:ignore EURUSD BlackScholes
+// BEX Workbench — Phase 9 React + TanStack Query shell
+// Navigates all 8 bounded contexts via /api proxies to Aspire services.
+
+import { useState } from 'react'
+import {
+  QueryClient, QueryClientProvider,
+  useQuery, useMutation,
+} from '@tanstack/react-query'
+import {
+  oms,
+  risk,
+  compliance,
+  pricing,
+  referenceData,
+  settlement,
+  tca,
+  strategyEngine,
+} from './api'
+
+// ---- TanStack Query client ----
+const queryClient = new QueryClient()
+
+// ---- Per-context TanStack Query definitions ---
+
+// OMS queries
+const omsKeys = {
+  all: ['oms'] as const,
+  orders: (clientId?: string) => [' oms', 'orders', clientId] as const,
+  order: (orderId: string) => [' oms', orderId],
+  clients: (type?: string) => [' oms', 'clients', type],
+}
+
+// Risk queries
+const riskKeys = {
+  all: ['risk'] as const,
+  checks: (orderId: string) => [' risk', 'checks', orderId],
+  check: (breachId: string) => [' risk', 'check', breachId],
+  limits: (clientId?: string, instrumentId?: string) => [' risk', 'limits', clientId, instrumentId],
+  breaches: (clientId?: string) => [' risk', 'breaches', clientId],
+  breach: (breachId: string) => [' risk', 'breach', breachId],
+}
+
+// Compliance queries
+const complianceKeys = {
+  all: [' compliance'] as const,
+  alerts: () => [' compliance', 'alerts'],
+  clientAlerts: (clientId: string) => [' compliance', 'clientAlerts', clientId],
+  severityAlerts: (severity: string) => [' compliance', 'severityAlerts', severity],
+}
+
+// ReferenceData queries
+const refDataKeys = {
+  all: [' referenceData'] as const,
+  currencies: () => [' referenceData', 'currencies'],
+  countries: () => [' referenceData', 'countries'],
+  instruments: () => [' referenceData', 'instruments'],
+  holidayCalendars: () => [' referenceData', 'holidayCalendars'],
+}
+
+// Settlement queries
+const settlementKeys = {
+  all: [' settlement'] as const,
+  instructions: (clientId?: string) => [' settlement', 'instructions', clientId],
+  instruction: (settlementId: string) => [' settlement', 'instruction', settlementId],
+}
+
+// TCA queries
+const tcaKeys = {
+  all: [' tca'] as const,
+  byClient: (clientId: string) => [' tca', 'byClient', clientId],
+  summary: (clientId: string) => [' tca', 'summary', clientId],
+}
+
+// StrategyEngine queries
+const strategyEngineKeys = {
+  all: [' strategyEngine'] as const,
+  marketData: [],
+  quotes: [],
+  executions: () => [' strategyEngine', 'executions'] as const,
+}
+
+// ---- OMS useQueries ----
+function useOmsOrders(clientId?: string) {
+  return useQuery({
+    queryKey: omsKeys.orders(clientId),
+    queryFn: () => oms.getClientOrders(clientId ?? 'client-1'),
+    staleTime: 30_000,
+  })
+}
+
+
+// ---- Risk useQueries ----
+function useRiskBreaches(clientId?: string) {
+  return useQuery({
+    queryKey: riskKeys.breaches(clientId),
+    queryFn: () => risk.getBreachesByClient(clientId ?? 'client-1'),
+    staleTime: 30_000,
+  })
+}
+
+function useRiskChecksByOrder(orderId: string) {
+  return useQuery({
+    queryKey: riskKeys.checks(orderId),
+    queryFn: () => risk.getChecksByOrder(orderId),
+    staleTime: 30_000,
+  })
+}
+
+function useRiskLimits(clientId?: string, instrumentId?: string) {
+  return useQuery({
+    queryKey: riskKeys.limits(clientId, instrumentId),
+    queryFn: () => risk.getClientLimits(clientId ?? 'client-1', instrumentId),
+    staleTime: 30_000,
+  })
+}
+
+// ---- Compliance useQueries ----
+function useComplianceAlerts() {
+  return useQuery({
+    queryKey: complianceKeys.alerts(),
+    queryFn: () => compliance.getUnacknowledgedAlerts(),
+    staleTime: 30_000,
+  })
+}
+
+
+// ---- Pricing useQueries ----
+function useQuotesByModel(model: string) {
+  return useQuery({
+    queryKey: [' pricing', 'model', model],
+    queryFn: () => pricing.getQuotesByModel(model as any),
+    staleTime: 30_000,
+  })
+}
+
+// ---- ReferenceData useQueries ----
+function useCurrencies() {
+  return useQuery({
+    queryKey: refDataKeys.currencies(),
+    queryFn: () => referenceData.getCurrencies(),
+    staleTime: 60_000,
+  })
+}
+
+// ---- Settlement useQueries ----
+function useSettlementInstructions(clientId?: string) {
+  return useQuery({
+    queryKey: settlementKeys.instructions(clientId),
+    queryFn: () => settlement.getInstructionsByClient(clientId ?? 'client-1'),
+    staleTime: 30_000,
+  })
+}
+
+// ---- TCA useQueries ----
+function useTcaByClient(clientId: string) {
+  return useQuery({
+    queryKey: tcaKeys.byClient(clientId),
+    queryFn: () => tca.getTcaByClient(clientId),
+    staleTime: 30_000,
+  })
+}
+
+// ---- StrategyEngine useQueries ----
+function useExecutionPlan(orderId: string) {
+  return useQuery({
+    queryKey: strategyEngineKeys.executions(),
+    queryFn: () => strategyEngine.getExecutionPlan(orderId),
+    staleTime: 30_000,
+  })
+}
+
+// ---- OMS mutations ----
+function useSubmitOrderMutation() {
+  return useMutation({
+    mutationFn: (body: Parameters<typeof oms.submitOrder>[0]) => oms.submitOrder(body),
+    onSuccess: () => {
+      // refetch queries
+      queryClient.invalidateQueries({ queryKey: omsKeys.orders() })
+    },
+  })
+}
+
+function useOnboardClientMutation() {
+  return useMutation({
+    mutationFn: (body: Parameters<typeof oms.onboardClient>[0]) => oms.onboardClient(body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: omsKeys.orders() })
+    },
+  })
+}
+
+function useUpdateClientMutation() {
+  return useMutation({
+    mutationFn: (args: { clientId: string; body: Parameters<typeof oms.updateClient>[1] }) => {
+      return oms.updateClient(args.clientId, args.body)
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: omsKeys.orders() })
+    },
+  })
+}
+
+// ---- Risk mutations ----
+
+
+
+
+// ---- Compliance mutations ----
+
+function useAcknowledgeAlertMutation() {
+  return useMutation({
+    mutationFn: (alertId: string) => compliance.acknowledgeAlert(alertId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: complianceKeys.alerts() })
+    },
+  })
+}
+
+// ---- Pricing mutations ----
+function useComputeQuoteMutation() {
+  return useMutation({
+    mutationFn: (body: Parameters<typeof pricing.computeQuote>[0]) => pricing.computeQuote(body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [' pricing', 'model'] })
+    },
+  })
+}
+
+// ---- Settlement mutations ----
+function useCreateInstructionMutation() {
+  return useMutation({
+    mutationFn: (body: Parameters<typeof settlement.createInstruction>[0]) =>
+      settlement.createInstruction(body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: settlementKeys.instructions() })
+    },
+  })
+}
+
+// ---- TCA mutations ----
+
+// ---- StrategyEngine mutations ----
+
+
+
+// ---- Register mutations (ReferenceData) ----
+
+
+
+// ---- Component screens ----
+
+function OmsScreen() {
+  const { data: orders, isLoading: omsLoading, refetch } = useOmsOrders()
+  const { mutate: submit, isPending: submitPending } = useSubmitOrderMutation()
+  const { mutate: update, isPending: updatePending } = useUpdateClientMutation()
+  const { mutate: onboard, isPending: onboardPending, error: onboardError, data: onboarded } = useOnboardClientMutation()
+
+  return (
+    <section aria-label="OMS">
+      <h2>Order Management</h2>
+      <div className="controls">
+        <button onClick={() => refetch()}>Refresh Orders</button>
+        <button
+          onClick={() => {
+            // Timestamp id: guaranteed fresh against the OMS singleton client store
+            // (which already holds ids from prior clicks/process), so every click
+            // 201s. The button is disabled while the request is in flight, so two
+            // clicks can't share a millisecond.
+            const n = Date.now()
+            onboard({ clientId: `client-${n}`, name: `Client ${n}`, type: 'Retail' })
+          }}
+          disabled={onboardPending}
+        >
+          Onboard Client
+        </button>
+        <button
+          onClick={() => update({
+            clientId: 'client-1',
+            body: { name: 'Client 1', type: 'Institutional' },
+          })}
+          disabled={updatePending}
+        >
+          Update Client
+        </button>
+      </div>
+      {onboardError && (
+        <p className="feedback-error" role="alert">
+          {onboardError.message}
+        </p>
+      )}
+      {onboarded && !onboardError && (
+        <p className="feedback-good">
+          Onboarded {onboarded.clientId} ({onboarded.type}).
+        </p>
+      )}
+      {omsLoading && <p>Loading orders…</p>}
+      {orders && orders.length > 0 ? (
+        <table>
+          <thead>
+            <tr><th>OrderId</th><th>ClientId</th><th>Side</th><th>Instrument</th><th>Qty</th><th>Status</th><th>CreatedAt</th></tr>
+          </thead>
+          <tbody>
+            {orders.map((o) => (
+              <tr key={o.orderId}>
+                <td>{o.orderId}</td>
+                <td>{o.clientId}</td>
+                <td>{o.side}</td>
+                <td>{o.instrumentId}</td>
+                <td>{o.qty}</td>
+                <td>{o.status}</td>
+                <td>{o.createdAt}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p>No orders found.</p>}
+      <hr />
+      <h3>Submit Order</h3>
+      <div className="controls">
+        <label>ClientId <input defaultValue="client-1" /></label>
+        <label>OrderId <input defaultValue="ord-001" /></label>
+        <label>Side <select>
+          <option value="Buy">Buy</option>
+          <option value="Sell">Sell</option>
+        </select></label>
+        <label>Instrument <input defaultValue="EURUSD" /></label>
+        <label>Qty <input defaultValue="1000" /></label>
+        <label>Type <select>
+          <option value="Market">Market</option>
+          <option value="Limit">Limit</option>
+        </select></label>
+        <label>TimeInForce <select>
+          <option value="Day">Day</option>
+          <option value="GTC">GTC</option>
+          <option value="IOC">IOC</option>
+          <option value="FOK">FOK</option>
+        </select></label>
+        <button onClick={() => submit({ orderId: `ord-${Date.now()}`, clientId: 'client-1', instrumentId: 'EURUSD', side: 'Buy', qty: 1000, type: 'Market', timeInForce: 'Day' })} disabled={submitPending}>
+          Submit
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function RiskScreen() {
+  const { data: breaches, isLoading: riskLoading, refetch } = useRiskBreaches()
+  const { data: checks } = useRiskChecksByOrder('ord-2001')
+  const { data: limits } = useRiskLimits()
+
+  return (
+    <section aria-label="Risk">
+      <h2>Risk Monitor</h2>
+      <div className="controls">
+        <button onClick={() => refetch()}>Refresh Breaches</button>
+      </div>
+      {riskLoading && <p>Loading breaches…</p>}
+      {breaches && breaches.length > 0 ? (
+        <table>
+          <thead>
+            <tr><th>BreachId</th><th>Severity</th><th>Instrument</th><th>Check</th><th>Reason</th><th>LimitValue</th><th>ActualValue</th></tr>
+          </thead>
+          <tbody>
+            {breaches.map((b) => (
+              <tr key={b.breachId}>
+                <td>{b.breachId}</td>
+                <td>{b.severity}</td>
+                <td>{b.instrumentId}</td>
+                <td>{b.checkType}</td>
+                <td>{b.reason}</td>
+                <td>{b.limitValue}</td>
+                <td>{b.actualValue}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p>No unacknowledged breaches.</p>}
+      {checks && checks.length > 0 && (
+        <>
+          <h3>Checks by Order ord-2001</h3>
+          <table>
+          <thead><tr><th>CheckId</th><th>Instrument</th><th>Status</th><th>BreachReason</th></tr></thead>
+          <tbody>
+            {checks.map((c) => (
+              <tr key={c.checkId}>
+                <td>{c.checkId}</td>
+                <td>{c.instrumentId}</td>
+                <td>{c.status}</td>
+                <td>{c.breachReason}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </>
+      )}
+      {limits && limits.length > 0 && (
+        <>
+          <h3>Client Limits</h3>
+          <table>
+          <thead><tr><th>LimitId</th><th>Instrument</th><th>LimitType</th><th>LimitValue</th><th>IsActive</th></tr></thead>
+          <tbody>
+            {limits.map((l) => (
+              <tr key={l.limitId}>
+                <td>{l.limitId}</td>
+                <td>{l.instrumentId}</td>
+                <td>{l.limitType}</td>
+                <td>{l.limitValue}</td>
+                <td>{l.isActive}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        </>
+      )}
+    </section>
+  )
+}
+
+function ComplianceScreen() {
+  const { data: alerts, isLoading: complianceLoading, refetch } = useComplianceAlerts()
+  const { mutate: acknowledge, isPending: acknowledgePending } = useAcknowledgeAlertMutation()
+
+  return (
+    <section aria-label="Compliance">
+      <h2>Compliance Surveillance</h2>
+      <div className="controls">
+        <button onClick={() => refetch()}>Refresh Alerts</button>
+      </div>
+      {complianceLoading && <p>Loading alerts…</p>}
+      {alerts && alerts.length > 0 ? (
+        <table>
+          <thead>
+            <tr><th>AlertId</th><th>Severity</th><th>Instrument</th><th>CheckType</th><th>Reason</th><th>DetectedAt</th><th>Ack</th></tr>
+          </thead>
+          <tbody>
+            {alerts.map((a) => (
+              <tr key={a.alertId}>
+                <td>{a.alertId}</td>
+                <td>{a.severity}</td>
+                <td>{a.instrumentId}</td>
+                <td>{a.checkType}</td>
+                <td>{a.reason}</td>
+                <td>{a.detectedAt}</td>
+                <td>
+                  <button
+                    disabled={acknowledgePending}
+                    onClick={() => acknowledge(a.alertId)}
+                  >
+                    Ack
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p>No unacknowledged alerts.</p>}
+    </section>
+  )
+}
+
+function PricingScreen() {
+  const { data: quotes, isLoading: pricingLoading, refetch } = useQuotesByModel('BlackScholes')
+  const { mutate: computeQuoteMutation } = useComputeQuoteMutation()
+
+  return (
+    <section aria-label="Pricing">
+      <h2>Pricing Quote</h2>
+      <div className="controls">
+        <button onClick={() => refetch()}>Refresh Quotes</button>
+      </div>
+      {pricingLoading && <p>Loading quotes…</p>}
+      {quotes && quotes.length > 0 ? (
+        <table>
+          <thead>
+            <tr><th>QuoteId</th><th>Instrument</th><th>Bid</th><th>Ask</th><th>Mid</th><th>Model</th><th>QuotedAt</th></tr>
+          </thead>
+          <tbody>
+            {quotes.map((q) => (
+              <tr key={q.quoteId}>
+                <td>{q.quoteId}</td>
+                <td>{q.instrumentId}</td>
+                <td>{q.bidPrice}</td>
+                <td>{q.askPrice}</td>
+                <td>{q.midPrice}</td>
+                <td>{q.model}</td>
+                <td>{q.quotedAt}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p>No quotes found.</p>}
+      <hr />
+      <h3>Compute Quote</h3>
+      <div className="controls">
+        <label>Instrument <input defaultValue="EURUSD" /></label>
+        <label>Spot <input defaultValue="1.08" /></label>
+        <label>Strike <input defaultValue="1.1" /></label>
+        <label>Vol <input defaultValue="0.2" /></label>
+        <label>Rate <input defaultValue="0.05" /></label>
+        <label>TimeToExpiry <input defaultValue="30" /></label>
+        <label>Model <select>
+          <option value="BlackScholes">BlackScholes</option>
+          <option value="Binomial">Binomial</option>
+          <option value="MonteCarlo">MonteCarlo</option>
+        </select></label>
+        <button onClick={() => computeQuoteMutation({ instrumentId: 'EURUSD', spotPrice: 1.08, strikePrice: 1.1, volatility: 0.2, riskFreeRate: 0.05, timeToExpiry: 30, model: 'BlackScholes' })}>Compute</button>
+      </div>
+    </section>
+  )
+}
+
+function ReferenceDataScreen() {
+  const { data: currencies, isLoading: refDataLoading, refetch } = useCurrencies()
+
+  return (
+    <section aria-label="Reference Data">
+      <h2>Reference Data</h2>
+      <div className="controls">
+        <button onClick={() => refetch()}>Load Currencies</button>
+      </div>
+      {refDataLoading && <p>Loading…</p>}
+      {currencies && currencies.length > 0 ? (
+        <table>
+          <thead><tr><th>ISO</th><th>Name</th><th>DecimalPlaces</th><th>MinorUnitValue</th><th>IsActive</th></tr></thead>
+          <tbody>
+            {currencies.map((c) => (
+              <tr key={c.isoCode}>
+                <td>{c.isoCode}</td>
+                <td>{c.name}</td>
+                <td>{c.decimalPlaces}</td>
+                <td>{c.minorUnitValue}</td>
+                <td>{c.isActive}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p>No currencies loaded.</p>}
+    </section>
+  )
+}
+
+function SettlementScreen() {
+  const { data: instructions, isLoading: settlementLoading, refetch } = useSettlementInstructions()
+  const { mutate: create, isPending: createPending } = useCreateInstructionMutation()
+
+  return (
+    <section aria-label="Settlement">
+      <h2>Settlement Instructions</h2>
+      <div className="controls">
+        <button onClick={() => refetch()}>Refresh Instructions</button>
+      </div>
+      {settlementLoading && <p>Loading…</p>}
+      {instructions && instructions.length > 0 ? (
+        <table>
+          <thead>
+            <tr><th>SettlementId</th><th>TradeId</th><th>OrderId</th><th>ClientId</th><th>Instrument</th><th>Side</th><th>ExecPrice</th><th>ExecQty</th><th>Counterparty</th><th>Method</th><th>Status</th></tr>
+          </thead>
+          <tbody>
+            {instructions.map((i) => (
+              <tr key={i.settlementId}>
+                <td>{i.settlementId}</td>
+                <td>{i.tradeId}</td>
+                <td>{i.orderId}</td>
+                <td>{i.clientId}</td>
+                <td>{i.instrumentId}</td>
+                <td>{i.side}</td>
+                <td>{i.execPrice}</td>
+                <td>{i.execQty}</td>
+                <td>{i.counterparty}</td>
+                <td>{i.method}</td>
+                <td>{i.status}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p>No instructions found.</p>}
+      <hr />
+      <h3>Create Instruction</h3>
+      <div className="controls">
+        <label>TradeId <input defaultValue="trade-001" /></label>
+        <label>OrderId <input defaultValue="ord-001" /></label>
+        <label>ClientId <input defaultValue="client-1" /></label>
+        <label>Instrument <input defaultValue="EURUSD" /></label>
+        <label>Side <select>
+          <option value="Buy">Buy</option>
+          <option value="Sell">Sell</option>
+        </select></label>
+        <label>ExecPrice <input defaultValue="1.08" /></label>
+        <label>ExecQty <input defaultValue="1000" /></label>
+        <label>Counterparty <input defaultValue="CounterpartyA" /></label>
+        <label>Method <select>
+          <option value="Cls">Cls</option>
+          <option value="Correspondent">Correspondent</option>
+          <option value="Bilateral">Bilateral</option>
+        </select></label>
+        <button onClick={() => create({
+          tradeId: 'trade-001',
+          orderId: 'ord-001',
+          clientId: 'client-1',
+          instrumentId: 'EURUSD',
+          side: 'Buy',
+          execPrice: 1.08,
+          execQty: 1000,
+          counterparty: 'CounterpartyA',
+          method: 'Cls',
+          ssiReference: '',
+        })} disabled={createPending}>
+          Create
+        </button>
+      </div>
+    </section>
+  )
+}
+
+function TcaScreen() {
+  const { data: tcaRecords, isLoading: tcaLoading, refetch } = useTcaByClient('client-1')
+
+  return (
+    <section aria-label="TCA">
+      <h2>TCA Monitor</h2>
+      <div className="controls">
+        <button onClick={() => refetch()}>Refresh Records</button>
+      </div>
+      {tcaLoading && <p>Loading…</p>}
+      {tcaRecords && tcaRecords.length > 0 ? (
+        <table>
+          <thead>
+            <tr><th>TradeId</th><th>OrderId</th><th>Instrument</th><th>Arrival</th><th>Exec</th><th>Slippage (bps)</th><th>Shortfall</th><th>Commission</th></tr>
+          </thead>
+          <tbody>
+            {tcaRecords.map((r) => (
+              <tr key={r.tradeId}>
+                <td>{r.tradeId}</td>
+                <td>{r.orderId}</td>
+                <td>{r.instrumentId}</td>
+                <td>{r.arrivalPrice.toFixed(4)}</td>
+                <td>{r.executionPrice.toFixed(4)}</td>
+                <td>{r.slippageBps.toFixed(2)}</td>
+                <td>{r.implementationShortfall.toFixed(2)}</td>
+                <td>{r.commission.toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : <p>No TCA records.</p>}
+    </section>
+  )
+}
+
+function StrategyScreen() {
+  const { data: plan, isLoading: strategyLoading } = useExecutionPlan('ord-001')
+
+  return (
+    <section aria-label="StrategyEngine">
+      <h2>StrategyEngine</h2>
+      <div className="controls">
+        <button onClick={() => { /* postMarketDataMutation(...) */ }}>Post Market Data</button>
+        <button onClick={() => { /* requestQuoteMutation(...) */ }}>Request Quote</button>
+        <button onClick={() => { /* placeExecutionMutation(...) */ }}>Place Execution</button>
+      </div>
+      {strategyLoading && <p>Loading…</p>}
+      {plan && (
+        <>
+          <p>OrderId: <strong>{plan.orderId}</strong></p>
+          <p>Status: <strong>{plan.status}</strong></p>
+          <p>ExecutedQty: <strong>{plan.executedQty}</strong></p>
+          <p>ExecutedPrice: <strong>{plan.executedPrice ?? '—'}</strong></p>
+          <p>RejectionReason: <strong>{plan.rejectionReason ?? '—'}</strong></p>
+        </>
+      )}
+    </section>
+  )
+}
+
+// ---- Main App ----
+type TabId = 'oms' | 'risk' | 'compliance' | 'pricing' | 'reference' | 'settlement' | 'tca' | 'strategy'
+
+export default function App() {
+  const [tab, setTab] = useState<TabId>('oms')
+  return (
+    <QueryClientProvider client={queryClient}>
+      <div className="workbench">
+        <style>{styles}</style>
+        <header>
+          <h1>BEX Workbench</h1>
+          <p>Internal trading &amp; strategy-management surface — blotter, risk, compliance, TCA, settlement, reference data, pricing, strategy.</p>
+          <nav>
+            <button onClick={() => setTab('oms')}>OMS</button>
+            <button onClick={() => setTab('risk')}>Risk</button>
+            <button onClick={() => setTab('compliance')}>Compliance</button>
+            <button onClick={() => setTab('pricing')}>Pricing</button>
+            <button onClick={() => setTab('reference')}>Reference Data</button>
+            <button onClick={() => setTab('settlement')}>Settlement</button>
+            <button onClick={() => setTab('tca')}>TCA</button>
+            <button onClick={() => setTab('strategy')}>StrategyEngine</button>
+          </nav>
+        </header>
+
+        <main className="panes">
+          {tab === 'oms' && <OmsScreen />}
+          {tab === 'risk' && <RiskScreen />}
+          {tab === 'compliance' && <ComplianceScreen />}
+          {tab === 'pricing' && <PricingScreen />}
+          {tab === 'reference' && <ReferenceDataScreen />}
+          {tab === 'settlement' && <SettlementScreen />}
+          {tab === 'tca' && <TcaScreen />}
+          {tab === 'strategy' && <StrategyScreen />}
+        </main>
+      </div>
+    </QueryClientProvider>
+  )
+}
+
+// ---- Styles ----
+const styles = `
+:root {
+  --bg: #0f1419;
+  --pane: #161c24;
+  --text: #e6edf3;
+  --muted: #8b98a5;
+  --accent: #2f81f7;
+  --good: #3fb950;
+  --bad: #f85149;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+}
+
+.workbench {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+header h1 { margin: 0 0 0.25rem; font-size: 1.4rem; }
+header p { margin: 0; color: var(--muted); }
+
+nav { margin-top: 1rem; display: flex; gap: 0.5rem; }
+nav button { flex: 1; }
+nav button.active { background: var(--accent); }
+
+.panes { margin-top: 1.5rem; display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+@media (max-width: 760px) { .panes { grid-template-columns: 1fr; } }
+
+section { background: var(--pane); border-radius: 8px; padding: 1rem 1.25rem; }
+section h2 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; align-items: center; margin-bottom: 0.75rem; }
+.controls label { display: flex; align-items: center; gap: 0.35rem; color: var(--muted); }
+.controls input { background: var(--bg); border: 1px solid #2d333b; border-radius: 4px; color: var(--text); padding: 0.25rem 0.4rem; width: 5.5rem; }
+controls select { background: var(--bg); border: 1px solid #2d333b; border-radius: 4px; color: var(--text); padding: 0.25rem 0.4rem; }
+
+button { background: var(--accent); border: 0; border-radius: 4px; color: #fff; padding: 0.35rem 0.75rem; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.25rem 0.4rem; border-bottom: 1px solid #2d333b; font-variant-numeric: tabular-nums; }
+tr.latest td { background: rgba(47, 129, 247, 0.15); }
+tr.critical td { background: rgba(248, 81, 73, 0.12); }
+
+.error { color: var(--bad); }
+
+.feedback-error { margin: 0.25rem 0 0; color: var(--bad); }
+.feedback-good { margin: 0.25rem 0 0; color: var(--good); }
+`

@@ -43,9 +43,9 @@ public static class RiskEndpoints
         .Produces<IEnumerable<RiskCheck>>(StatusCodes.Status200OK);
 
         // Get active risk limits for a client
-        app.MapGet("/api/risk/limits/client/{clientId}", async (string clientId, IRiskService riskService) =>
+        app.MapGet("/api/risk/limits/client/{clientId}", async (string clientId, string? instrumentId, IRiskService riskService) =>
         {
-            var limits = await riskService.GetActiveRiskLimitsAsync(clientId);
+            var limits = await riskService.GetActiveRiskLimitsAsync(clientId, instrumentId);
             return Results.Ok(limits);
         })
         .WithName("GetActiveRiskLimits")

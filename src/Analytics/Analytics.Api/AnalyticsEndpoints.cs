@@ -1,5 +1,6 @@
 using BEX.Analytics.Application;
 using BEX.Analytics.Domain;
+using Microsoft.AspNetCore.Http;
 
 public static class AnalyticsEndpoints
 {
@@ -8,17 +9,24 @@ public static class AnalyticsEndpoints
         // Record a TCA entry for a filled trade
         app.MapPost("/api/analytics/tca", async (RecordTcaRequest dto, ITcaService tcaService, CancellationToken ct) =>
         {
-            var record = await tcaService.RecordAsync(
-                dto.TradeId,
-                dto.OrderId,
-                dto.ClientId,
-                dto.InstrumentId,
-                dto.ArrivalPrice,
-                dto.ExecutionPrice,
-                dto.Quantity,
-                dto.Commission,
-                ct);
-            return Results.Ok(record);
+            try
+            {
+                var record = await tcaService.RecordAsync(
+                    dto.TradeId,
+                    dto.OrderId,
+                    dto.ClientId,
+                    dto.InstrumentId,
+                    dto.ArrivalPrice,
+                    dto.ExecutionPrice,
+                    dto.Quantity,
+                    dto.Commission,
+                    ct);
+                return Results.Ok(record);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return Results.BadRequest(ex.Message);
+            }
         })
         .WithName("RecordTca")
         .Produces<TcaRecord>(StatusCodes.Status200OK)

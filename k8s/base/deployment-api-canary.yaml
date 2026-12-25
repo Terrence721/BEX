@@ -27,6 +27,7 @@ spec:
         - containerPort: 8080
           name: http
         env:
+        # cspell:ignore ASPNETCORE
         - name: ASPNETCORE_URLS
           value: "http://+:8080"
         - name: ConnectionStrings__Default
@@ -43,13 +44,14 @@ spec:
             memory: "512Mi"
         livenessProbe:
           httpGet:
-            path: /health/live
+            path: /healthz
             port: 8080
           initialDelaySeconds: 10
           periodSeconds: 10
         readinessProbe:
           httpGet:
-            path: /health/ready
+            # cspell:ignore readyz
+            path: /readyz
             port: 8080
           initialDelaySeconds: 5
           periodSeconds: 5

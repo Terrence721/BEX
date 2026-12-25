@@ -1,5 +1,6 @@
 using BEX.Risk.Application;
 using BEX.Risk.Infrastructure;
+using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +19,9 @@ public static class DependencyInjection
     {
         // Infrastructure (repositories, external services)
         services.AddRiskInfrastructure(configuration);
+
+        // MediatR for CQRS — registers all handlers from the assembly
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
 
         // Application use cases / handlers
         services.AddScoped<IRiskService, RiskService>();

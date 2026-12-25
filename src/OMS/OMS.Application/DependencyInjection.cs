@@ -1,6 +1,7 @@
 using BEX.OMS.Application;
 using BEX.OMS.Domain;
 using BEX.OMS.Infrastructure;
+using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -19,6 +20,9 @@ public static class DependencyInjection
     {
         // Infrastructure (repositories, external services)
         services.AddOmsInfrastructure(configuration);
+
+        // MediatR for CQRS — registers all handlers from the assembly
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
 
         // FIX connectivity (Phase 3 Third-party GA)
         services.AddScoped<IFixApplicationService, FixApplicationService>();

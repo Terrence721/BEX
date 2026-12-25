@@ -23,9 +23,16 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'BexSql' not found in configuration.");
 
         // Repository implementations — Cloud SQL replaces the in-memory repository.
-        services.AddScoped(sp => new SqlOrderRepository(connectionString));
-        services.AddScoped(sp => new SqlExecutionReportRepository(connectionString));
-        services.AddScoped<IClientRepository, InMemoryClientRepository>();
+        services.AddScoped<IOrderRepository>(sp => new SqlOrderRepository(connectionString));
+        services.AddScoped<IExecutionReportRepository>(sp => new SqlExecutionReportRepository(connectionString));
+        // Client store — a shared, in-memory stand-in until clients are persisted in Cloud SQL.
+        // Registered as a singleton (not scoped) so a client onboarded in one request is still
+        // visible to the next: a scoped in-memory dictionary would hand every request scope a
+        // fresh, empty store, making GET/PUT for any client a perpetual 404. Seeded with
+        // "client-1" — the default client id the workbench hardcodes across screens.
+        var clientRepository = new InMemoryClientRepository();
+        clientRepository.Add(new Client("client-1", "Client 1", ClientType.Institutional));
+        services.AddSingleton<IClientRepository>(clientRepository);
 
         // Analytics event backbone (Phase 6.3): the OMS publishes trade events to the
         // analytics Pub/Sub topic. The in-memory double stands in until the GCP Pub/Sub

@@ -1,8 +1,6 @@
 using BEX.OMS.Application;
 using BEX.OMS.Domain;
-using BEX.OMS.Infrastructure.Repositories;
 using BEX.Integration.Tests.InMemory;
-using Xunit;
 
 namespace BEX.Integration.Tests;
 
@@ -10,8 +8,8 @@ namespace BEX.Integration.Tests;
 /// Client onboarding + tier classification (Phase 5.1). The OMS models a partner's tier as
 /// a regulatory ClientType (Institutional / Corporate / Retail) on the Client record; quota
 /// enforcement at the edge is the Apigee Bronze/Silver/Gold rate-limit tier, which is
-/// driven by this same client classification. Exercises onboarding, dedup, update, and
-/// type-scoped listing against the in-memory client store.
+/// driven by this same client classification. Exercises onboarding, duplicate detection,
+/// update, and type-scoped listing against the in-memory client store.
 /// </summary>
 public class ClientOnboardingTests
 {
@@ -47,7 +45,7 @@ public class ClientOnboardingTests
     }
 
     [Fact]
-    public async Task UpdateClient_PreservesUnsuppliedFieldsAndTier()
+    public async Task UpdateClient_PreservesUnspecifiedFieldsAndTier()
     {
         var repo = new InMemoryClientRepository();
         var service = new ClientService(repo);

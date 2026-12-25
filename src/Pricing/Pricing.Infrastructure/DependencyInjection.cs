@@ -1,3 +1,4 @@
+using BEX.Pricing.Domain;
 using BEX.Pricing.Infrastructure.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,7 +21,7 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'BexSql' not found in configuration.");
 
         // Repository implementations — Cloud SQL replaces the in-memory repository.
-        services.AddScoped(sp => new SqlPricingQuoteRepository(connectionString));
+        services.AddScoped<IPricingQuoteRepository>(sp => new SqlPricingQuoteRepository(connectionString));
 
         return services;
     }

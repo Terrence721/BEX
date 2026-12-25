@@ -13,20 +13,32 @@
 
 steps:
 # ─────────────────────────────────────────────────────────────────────────────
-# 1. .NET Test — runs all tests in the solution
+# 1. .NET Restore — restore all packages for the solution
+# ─────────────────────────────────────────────────────────────────────────────
+- id: dotnet-restore
+  name: mcr.microsoft.com/dotnet/sdk:11.0
+  entrypoint: dotnet
+  # cspell:ignore slnx
+  args: ["restore", "BEX.slnx", "-v", "normal"]
+  dir: .
+  timeout: "600s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2. .NET Test — runs all tests in the solution
 # ─────────────────────────────────────────────────────────────────────────────
 - id: dotnet-test
-  name: mcr.microsoft.com/dotnet/sdk:10.0
+  name: mcr.microsoft.com/dotnet/sdk:11.0
   entrypoint: dotnet
   args: ["test", "BEX.slnx", "--no-restore", "-v", "normal"]
   dir: .
-  timeout: "600s"
+  waitFor: ["dotnet-restore"]
+  timeout: "900s"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 2. Build & Push StrategyEngine.Api image
 # ─────────────────────────────────────────────────────────────────────────────
 - id: build-api
-  name: mcr.microsoft.com/dotnet/sdk:10.0
+  name: mcr.microsoft.com/dotnet/sdk:11.0
   entrypoint: dotnet
   args:
     - "publish"
@@ -117,6 +129,7 @@ steps:
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 4. (Optional) Terraform Plan for dev — only on main branch, no apply
+# cspell:ignore cloudbuild
 #    Dev apply runs in cloudbuild-dev.yaml trigger
 # ─────────────────────────────────────────────────────────────────────────────
 - id: tf-plan-dev

@@ -11,13 +11,16 @@ public sealed class SettlementService : ISettlementService
 {
     private readonly ISettlementRepository _settlementRepository;
     private readonly ISettlementEventPublisher? _settlementEventPublisher;
+    private readonly ISettlementHoldGate? _holdGate;
 
     public SettlementService(
         ISettlementRepository settlementRepository,
-        ISettlementEventPublisher? settlementEventPublisher = null)
+        ISettlementEventPublisher? settlementEventPublisher = null,
+        ISettlementHoldGate? holdGate = null)
     {
         _settlementRepository = settlementRepository;
         _settlementEventPublisher = settlementEventPublisher;
+        _holdGate = holdGate;
     }
 
     public Task<SettlementInstruction> CreateInstructionAsync(
@@ -99,6 +102,8 @@ public sealed class SettlementService : ISettlementService
         if (instruction is null || instruction.Status != SettlementStatus.Pending)
             return Task.FromResult(false);
 
+        EnsureNotHeld(instruction, "confirm");
+
         var confirmed = instruction with
         {
             Status = SettlementStatus.Confirmed,
@@ -115,6 +120,8 @@ public sealed class SettlementService : ISettlementService
         var instruction = _settlementRepository.GetById(settlementId);
         if (instruction is null || instruction.Status != SettlementStatus.Confirmed)
             return Task.FromResult(false);
+
+        EnsureNotHeld(instruction, "settle");
 
         var settled = instruction with
         {
@@ -138,6 +145,8 @@ public sealed class SettlementService : ISettlementService
         if (instruction is null || instruction.IsFinal)
             return Task.FromResult(false);
 
+        EnsureNotHeld(instruction, "fail");
+
         var failed = instruction with
         {
             Status = SettlementStatus.Failed,
@@ -153,4 +162,19 @@ public sealed class SettlementService : ISettlementService
 
     private void Publish(SettlementInstruction instruction) =>
         _settlementEventPublisher?.Publish(SettlementEvent.From(instruction));
+
+    // Cross-context obligation: a client with an unacknowledged Critical
+    // compliance alert is held by the gate; settlement transitions for that
+    // client are rejected with the domain's own message (→ 400 via the
+    // API's InvalidOperationException middleware) until the alert is
+    // acknowledged and the hold is released.
+    private void EnsureNotHeld(SettlementInstruction instruction, string action)
+    {
+        if (_holdGate is not null && _holdGate.IsHeld(instruction.ClientId))
+        {
+            throw new InvalidOperationException(
+                $"Cannot {action} settlement '{instruction.SettlementId}': " +
+                $"client '{instruction.ClientId}' is held by an unacknowledged critical compliance alert.");
+        }
+    }
 }

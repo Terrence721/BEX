@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
       - name: workbench
-        image: PLACEHOLDER_IMAGE
+        image: PLACEHOLDER_WORKBENCH_IMAGE
         ports:
         - containerPort: 80
           name: http

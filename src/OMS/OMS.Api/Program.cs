@@ -5,6 +5,8 @@ using BEX.OMS.Domain;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+
 // Enums travel as strings ("Buy"/"Filled") on the wire, not numbers — System.Text.Json's
 // default would bind/serialize them as 0/1, which is not the API surface partners or the
 // internal workbench would program against.
@@ -15,6 +17,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =
 // A Swagger UI surface can be enabled later by adding the Microsoft.AspNetCore.SwaggerUI
 // package and MapSwagger() once that's in scope; not wired here to keep the restore minimal.
 builder.Services.AddOpenApi();
+builder.Services.AddSwaggerGen();
 
 // Application layer (delegates to Infrastructure for Cloud SQL repositories)
 builder.Services.AddOmsApplication(builder.Configuration);
@@ -38,6 +41,9 @@ app.Use(async (context, next) =>
 });
 
 app.MapOpenApi();
+app.MapSwagger();
 app.MapOmsEndpoints();
+
+app.MapDefaultEndpoints();
 
 app.Run();

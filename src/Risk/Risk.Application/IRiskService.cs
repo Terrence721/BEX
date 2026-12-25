@@ -71,4 +71,10 @@ public interface IRiskService
     /// Acknowledges a risk breach.
     /// </summary>
     Task<bool> AcknowledgeRiskBreachAsync(string breachId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Correlates one executed fill against the client's active risk limits.
+    /// </summary>
+    Task<IReadOnlyList<RiskBreach>> CorrelateExecutionAsync(ExecutionCorrelationEvent executionEvent,
+        CancellationToken cancellationToken = default);
 }

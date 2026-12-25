@@ -27,7 +27,7 @@ public static class DependencyInjection
             Path.Combine(AppContext.BaseDirectory, "..", "..", "db", "seeds")));
 
         // Repository implementations — Cloud SQL replaces the in-memory repository.
-        services.AddScoped(sp => new SqlStrategyAssignmentRepository(connectionString));
+        services.AddScoped<IStrategyAssignmentRepository>(sp => new SqlStrategyAssignmentRepository(connectionString));
 
         return services;
     }

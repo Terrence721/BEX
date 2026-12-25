@@ -1,3 +1,5 @@
+// cspell:ignore EURUSD GBPUSD
+
 namespace BEX.Risk.Domain.Tests;
 
 public sealed class RiskTests

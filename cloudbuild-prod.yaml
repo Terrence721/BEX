@@ -11,8 +11,8 @@
 #   _CLUSTER            GKE cluster name (e.g. bex-cluster)
 #   _NAMESPACE          Kubernetes namespace (prod)
 #   _REPOSITORY         Artifact Registry repository (e.g. bex-images)
-#   _TF_VAR_project_id  Terraform project_id
-#   _TF_VAR_region      Terraform region
+#   _TF_VAR_project_id  Terraform project_id variable
+#   _TF_VAR_region      Terraform region variable
 #   _CANARY_WEIGHT      Initial canary traffic percentage (default 5)
 #   _ERROR_RATE_THRESHOLD  Max error rate % for auto-rollback (default 1)
 #   _RISK_LIMIT_THRESHOLD  Max risk limit breach % for auto-rollback (default 0)
@@ -44,7 +44,7 @@ steps:
 # 2. Configure kubectl for prod cluster
 # ─────────────────────────────────────────────────────────────────────────────
 - id: gke-auth-prod
-  name: gcr.io/cloud-builders/gke-deploy
+  name: gcr.io/cloud-builders/gcloud
   entrypoint: gcloud
   args:
     - "container"
@@ -57,73 +57,96 @@ steps:
   timeout: "120s"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 3. Deploy StrategyEngine.Api canary (5% traffic)
+# 3. Deploy canary to prod using kustomize overlays
+#    (StrategyEngine.Api + Workbench canary at initial weight)
 # ─────────────────────────────────────────────────────────────────────────────
 - id: deploy-api-prod-canary
   name: gcr.io/cloud-builders/gke-deploy
   entrypoint: kubectl
   args:
     - "apply"
-    - "-f"
-    - "-"
-  dir: .
+    - "-k"
+    - "k8s/overlays/prod"
   waitFor: ["gke-auth-prod"]
   timeout: "120s"
   env:
     - "CANARY_IMAGE=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/strategy-engine-api:prod-latest"
-    - "CANARY_WEIGHT=${_CANARY_WEIGHT:-5}"
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 4. Deploy Workbench canary (same slice)
-# ─────────────────────────────────────────────────────────────────────────────
 - id: deploy-workbench-prod-canary
   name: gcr.io/cloud-builders/gke-deploy
   entrypoint: kubectl
   args:
     - "apply"
-    - "-f"
-    - "-"
-  dir: .
+    - "-k"
+    - "k8s/overlays/prod"
   waitFor: ["gke-auth-prod"]
   timeout: "120s"
   env:
     - "CANARY_IMAGE=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/workbench:prod-latest"
-    - "CANARY_WEIGHT=${_CANARY_WEIGHT:-5}"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 5. Canary validation — automated checks (error rate, risk limits)
-#    Runs as a Kubernetes Job that queries Prometheus/Cloud Monitoring
+# 3b. Apply the requested canary weight to the HTTPRoute.
+#      Kustomize does not perform environment substitution, so the overlay's
+#      fixed 95/5 split is only the default. This step genuinely applies the
+#      _CANARY_WEIGHT substitution so the canary slice is controlled end-to-end
+#      by the trigger, not baked into the manifest. The default (5) is declared
+#      in the `substitutions:` block below, so ${_CANARY_WEIGHT} is always a real
+#      integer here — never the bash-style `${_VAR:-5}` (inert under Cloud Build's
+#      own substitution pass, which turns an unset variable into an empty string).
+# ─────────────────────────────────────────────────────────────────────────────
+- id: set-canary-weight
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: sh
+  args:
+    - "-c"
+    - |
+      set -e
+      WEIGHT="${_CANARY_WEIGHT}"
+      # Guard against non-numeric or unexpected literal values.
+      if ! [[ "$WEIGHT" =~ ^[0-9]+$ ]] || [ "$WEIGHT" -lt 0 ] || [ "$WEIGHT" -gt 100 ]; then
+        echo "ERROR: _CANARY_WEIGHT must be an integer in [0,100], got: $WEIGHT" >&2
+        exit 1
+      fi
+      STABLE=$((100 - WEIGHT))
+      kubectl patch HTTPRoute/strategy-engine-route -n "${_NAMESPACE}" --type=strategic -p \
+        "{\"spec\":{\"rules\":[{\"matches\":[{\"path\":{\"type\":\"PathPrefix\",\"value\":\"/\"}}],\"backendRefs\":[{\"name\":\"strategy-engine-api\",\"port\":80,\"weight\":$STABLE},{\"name\":\"strategy-engine-api-canary\",\"port\":80,\"weight\":$WEIGHT}]}]}}"
+  waitFor: ["deploy-api-prod-canary", "deploy-workbench-prod-canary"]
+  timeout: "120s"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4. Canary validation — automated checks (error rate, risk limits)
+#    Waits for the canary validation Job to complete.
 #    Fails the build if thresholds breached → triggers auto-rollback
 # ─────────────────────────────────────────────────────────────────────────────
 - id: canary-validation
   name: gcr.io/cloud-builders/gke-deploy
   entrypoint: kubectl
   args:
-    - "apply"
-    - "-f"
-    - "-"
-  dir: .
-  waitFor: ["deploy-api-prod-canary", "deploy-workbench-prod-canary"]
+    - "wait"
+    - "--for=condition=complete"
+    - "job/canary-validation"
+    - "--timeout=300s"
+  waitFor: ["deploy-api-prod-canary", "deploy-workbench-prod-canary", "set-canary-weight"]
   timeout: "300s"
   env:
-    - "ERROR_RATE_THRESHOLD=${_ERROR_RATE_THRESHOLD:-1}"
-    - "RISK_LIMIT_THRESHOLD=${_RISK_LIMIT_THRESHOLD:-0}"
+    - "ERROR_RATE_THRESHOLD=${_ERROR_RATE_THRESHOLD}"
+    - "RISK_LIMIT_THRESHOLD=${_RISK_LIMIT_THRESHOLD}"
     - "CANARY_DURATION_MINUTES=10"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 6. Manual approval gate — trigger-level --require-approval
+# 5. Manual approval gate — trigger-level --require-approval
 #    This step documents the gate; the build pauses at trigger before starting.
 # ─────────────────────────────────────────────────────────────────────────────
 - id: manual-approval-prod
   name: gcr.io/cloud-builders/gcloud
   entrypoint: echo
   args:
-    - "Prod canary validated at ${_CANARY_WEIGHT:-5}% — awaiting manual approval to promote to 100%"
+    - "Prod canary validated at ${_CANARY_WEIGHT}% — awaiting manual approval to promote to 100%"
   waitFor: ["canary-validation"]
   timeout: "60s"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 7. Promote to 100% (full production) — runs after approval
+# 6. Promote to 100% (full production) — runs after approval
 # ─────────────────────────────────────────────────────────────────────────────
 - id: promote-api-prod
   name: gcr.io/cloud-builders/gke-deploy
@@ -152,20 +175,32 @@ steps:
   timeout: "120s"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 8. Update canary route weights to 100% / 0% (remove canary)
+# 7. Finalize canary route — set weight to 0, remove canary from routing
 # ─────────────────────────────────────────────────────────────────────────────
 - id: finalize-canary-route
   name: gcr.io/cloud-builders/gke-deploy
   entrypoint: kubectl
   args:
-    - "apply"
-    - "-f"
-    - "-"
-  dir: .
+    - "patch"
+    - "HTTPRoute/strategy-engine-route"
+    - "-n"
+    - "${_NAMESPACE}"
+    - "--type=strategic"
+    - "-p"
+    - '{"spec":{"rules":[{"matches":[{"path":{"type":"PathPrefix","value":"/"}}],"backendRefs":[{"name":"strategy-engine-api","port":80,"weight":100},{"name":"strategy-engine-api-canary","port":80,"weight":0}]}]}}'
   waitFor: ["promote-api-prod", "promote-workbench-prod"]
   timeout: "120s"
   env:
     - "CANARY_WEIGHT=0"
+
+# Defaults for optional substitutions. Declared here (Cloud Build-native) rather
+# than via bash-style ${_VAR:-default} inside steps, which is inert: Cloud Build's
+# substitution pass rewrites ${_VAR} to an empty string for an unset variable, so
+# the :-default suffix never reaches the shell.
+substitutions:
+  _CANARY_WEIGHT: "5"
+  _ERROR_RATE_THRESHOLD: "1"
+  _RISK_LIMIT_THRESHOLD: "0"
 
 options:
   logging: CLOUD_LOGGING_ONLY

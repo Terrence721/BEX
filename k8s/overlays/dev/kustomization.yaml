@@ -20,7 +20,11 @@ patches:
       name: strategy-engine-route
     spec:
       rules:
-      - backendRefs:
+      - matches:
+        - path:
+            type: PathPrefix
+            value: /
+        backendRefs:
         - name: strategy-engine-api
           port: 80
           weight: 100
@@ -29,9 +33,9 @@ patches:
           weight: 0
 
 images:
-- name: PLACEHOLDER_IMAGE
+- name: PLACEHOLDER_API_IMAGE
   newName: us-central1-docker.pkg.dev/PROJECT_ID/bex-images/strategy-engine-api
   newTag: dev-latest
-- name: PLACEHOLDER_IMAGE
+- name: PLACEHOLDER_WORKBENCH_IMAGE
   newName: us-central1-docker.pkg.dev/PROJECT_ID/bex-images/workbench
   newTag: dev-latest

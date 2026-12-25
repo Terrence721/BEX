@@ -1,3 +1,5 @@
+using BEX.Risk.Domain;
+using BEX.Risk.Infrastructure.Correlation;
 using BEX.Risk.Infrastructure.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,9 +22,20 @@ public static class DependencyInjection
             ?? throw new InvalidOperationException("Connection string 'BexSql' not found in configuration.");
 
         // Repository implementations — Cloud SQL replaces the in-memory repository.
-        services.AddScoped(sp => new SqlRiskCheckRepository(connectionString));
-        services.AddScoped(sp => new SqlRiskLimitRepository(connectionString));
-        services.AddScoped(sp => new SqlRiskBreachRepository(connectionString));
+        services.AddScoped<IRiskCheckRepository>(sp => new SqlRiskCheckRepository(connectionString));
+        services.AddScoped<IRiskLimitRepository>(sp => new SqlRiskLimitRepository(connectionString));
+        services.AddScoped<IRiskBreachRepository>(sp => new SqlRiskBreachRepository(connectionString));
+
+        // Post-execution correlation (the consuming half of the documented
+        // order.filled → risk.breach contract). The in-memory consumer stands in
+        // until the Pub/Sub subscriber lands (item #13): the same port, no Risk
+        // service change. It is transient-on-a-shared-instance friendly — its
+        // running-exposure ledger is process state, which is why the integration
+        // tests pin one instance as a singleton; a real deployment reads position
+        // exposure from the store instead of a local ledger.
+        services.AddScoped<IRiskExecutionCorrelationConsumer>(sp => new InMemoryRiskExecutionCorrelationConsumer(
+            sp.GetRequiredService<IRiskLimitRepository>(),
+            sp.GetRequiredService<IRiskBreachRepository>()));
 
         return services;
     }

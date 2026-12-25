@@ -8,10 +8,13 @@ using BEX.Compliance.Domain;
 public sealed class SurveillanceService : ISurveillanceService
 {
     private readonly ISurveillanceRepository _surveillanceRepository;
+    private readonly ISurveillanceAlertPublisher? _alertPublisher;
 
-    public SurveillanceService(ISurveillanceRepository surveillanceRepository)
+    public SurveillanceService(ISurveillanceRepository surveillanceRepository,
+        ISurveillanceAlertPublisher? alertPublisher = null)
     {
         _surveillanceRepository = surveillanceRepository;
+        _alertPublisher = alertPublisher;
     }
 
     public Task<SurveillanceAlert> RecordAlertAsync(
@@ -40,6 +43,13 @@ public sealed class SurveillanceService : ISurveillanceService
             DateTimeOffset.UtcNow);
 
         _surveillanceRepository.Add(alert);
+
+        // Publish Critical-alert event for cross-context obligation (Settlement hold).
+        // Only Critical severity raises a settlement block; Warning does not.
+        if (severity == SurveillanceSeverity.Critical && _alertPublisher is not null)
+        {
+            _alertPublisher.Publish(ComplianceAlertEvent.From(alert));
+        }
 
         return Task.FromResult(alert);
     }
@@ -75,6 +85,20 @@ public sealed class SurveillanceService : ISurveillanceService
         string alertId,
         CancellationToken cancellationToken = default)
     {
-        return Task.FromResult(_surveillanceRepository.Acknowledge(alertId));
+        // Look up the alert before acknowledging so we can publish a release
+        // event if it was Critical (cross-context obligation).
+        var alert = _surveillanceRepository.GetBySeverity(SurveillanceSeverity.Critical)
+            .FirstOrDefault(a => string.Equals(a.AlertId, alertId, StringComparison.OrdinalIgnoreCase));
+
+        var acknowledged = _surveillanceRepository.Acknowledge(alertId);
+
+        if (acknowledged && alert is not null)
+        {
+            // Publish release event so the Settlement hold clears.
+            var releaseAlert = alert with { IsAcknowledged = true };
+            _alertPublisher?.Publish(ComplianceAlertEvent.From(releaseAlert));
+        }
+
+        return Task.FromResult(acknowledged);
     }
 }

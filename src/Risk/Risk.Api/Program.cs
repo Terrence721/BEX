@@ -35,6 +35,7 @@ app.Use(async (context, next) =>
 });
 
 app.MapOpenApi();
+app.MapSwagger();
 app.MapRiskEndpoints();
 
 app.Run();
