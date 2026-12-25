@@ -43,4 +43,32 @@ public interface IRiskService
     /// Removes a risk limit.
     /// </summary>
     Task<bool> RemoveRiskLimitAsync(string limitId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Calculates Basel III required capital for a client's exposure.
+    /// </summary>
+    Task<BaselIIICapital> CalculateCapitalAsync(string clientId, decimal exposureAtDefault,
+        decimal riskWeight, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets all risk breaches for a client.
+    /// </summary>
+    Task<IEnumerable<RiskBreach>> GetRiskBreachesByClientAsync(string clientId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets all risk breaches matching a severity.
+    /// </summary>
+    Task<IEnumerable<RiskBreach>> GetRiskBreachesBySeverityAsync(RiskSeverity severity,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets all unacknowledged risk breaches.
+    /// </summary>
+    Task<IEnumerable<RiskBreach>> GetUnacknowledgedRiskBreachesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Acknowledges a risk breach.
+    /// </summary>
+    Task<bool> AcknowledgeRiskBreachAsync(string breachId, CancellationToken cancellationToken = default);
 }

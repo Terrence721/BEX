@@ -82,4 +82,90 @@ public sealed class RiskTests
         Assert.Equal(750000m, modified.LimitValue);
         Assert.NotSame(original, modified);
     }
+
+    [Fact]
+    public void CreateBaselIIICapital_DefaultValues()
+    {
+        var capital = new BaselIIICapital("CLIENT-001", 1000000m, BaselIIIRiskWeights.Corporate, default);
+
+        Assert.Equal("CLIENT-001", capital.ClientId);
+        Assert.Equal(1000000m, capital.ExposureAtDefault);
+        Assert.Equal(1m, capital.RiskWeight);
+        Assert.Equal(DateTimeOffset.UtcNow.Date, capital.CalculatedAt.Date);
+    }
+
+    [Fact]
+    public void BaselIIICapital_RiskWeightedAssetsAndRequiredCapital()
+    {
+        var capital = new BaselIIICapital("CLIENT-001", 1000000m, 0.50m, DateTimeOffset.UtcNow);
+
+        Assert.Equal(500000m, capital.RiskWeightedAssets);
+        Assert.Equal(40000m, capital.RequiredCapital);
+    }
+
+    [Fact]
+    public void BaselIIICapital_MinimumCapitalRatioIsEightPercent()
+    {
+        Assert.Equal(0.08m, BaselIIICapital.MinimumCapitalRatio);
+    }
+
+    [Fact]
+    public void BaselIIIRiskWeights_IncludesAllExpectedBands()
+    {
+        Assert.Equal(0m, BaselIIIRiskWeights.Sovereign);
+        Assert.Equal(0.20m, BaselIIIRiskWeights.PublicSector);
+        Assert.Equal(0.50m, BaselIIIRiskWeights.Bank);
+        Assert.Equal(1m, BaselIIIRiskWeights.Corporate);
+        Assert.Equal(0.75m, BaselIIIRiskWeights.Retail);
+    }
+
+    [Fact]
+    public void CreateRiskBreach_DefaultValues()
+    {
+        var breach = new RiskBreach(
+            "BR-001",
+            "ORD-001",
+            "CLIENT-001",
+            "EURUSD",
+            RiskCheckType.MaxOrderSize,
+            RiskSeverity.Critical,
+            "Order size 500000 exceeds max order size 100000",
+            100000m,
+            500000m,
+            default);
+
+        Assert.Equal("BR-001", breach.BreachId);
+        Assert.Equal("ORD-001", breach.OrderId);
+        Assert.Equal("CLIENT-001", breach.ClientId);
+        Assert.Equal("EURUSD", breach.InstrumentId);
+        Assert.Equal(RiskCheckType.MaxOrderSize, breach.CheckType);
+        Assert.Equal(RiskSeverity.Critical, breach.Severity);
+        Assert.Equal("Order size 500000 exceeds max order size 100000", breach.Reason);
+        Assert.Equal(100000m, breach.LimitValue);
+        Assert.Equal(500000m, breach.ActualValue);
+        Assert.Equal(DateTimeOffset.UtcNow.Date, breach.BreachedAt.Date);
+        Assert.False(breach.IsAcknowledged);
+    }
+
+    [Fact]
+    public void RiskBreach_Immutability()
+    {
+        var original = new RiskBreach(
+            "BR-001",
+            "ORD-001",
+            "CLIENT-001",
+            "EURUSD",
+            RiskCheckType.PositionLimit,
+            RiskSeverity.Warning,
+            "Position approaching limit",
+            500000m,
+            450000m,
+            DateTimeOffset.UtcNow);
+
+        var acknowledged = original with { IsAcknowledged = true };
+
+        Assert.False(original.IsAcknowledged);
+        Assert.True(acknowledged.IsAcknowledged);
+        Assert.NotSame(original, acknowledged);
+    }
 }

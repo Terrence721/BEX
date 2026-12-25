@@ -62,7 +62,7 @@ resource "google_sql_database_instance" "bex_replica" {
   deletion_protection   = true
 
   replica_configuration {
-    failover_target = false
+    failover_target = true
   }
 
   settings {

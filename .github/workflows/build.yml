@@ -48,35 +48,38 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Fail fast with an actionable message when the GCP configuration is missing, instead of
-      # the opaque "must specify exactly one of workload_identity_provider or credentials_json"
-      # error from google-github-actions/auth on an empty secret. (Secrets are not available in
-      # step `if:` expressions, so the check happens in the step body via env.)
+      # Cloud Build trigger is optional: when GCP credentials are not configured, skip the
+      # deploy trigger instead of failing the workflow (so CI stays green without GCP setup).
+      # Variables are available in step `if:` expressions; secrets are not, so we gate on the
+      # project variable and check the secret inside the step.
       - name: Verify GCP configuration
+        id: gcp_check
         env:
           GCP_SA_KEY: ${{ secrets.GCP_SA_KEY }}
           GCP_PROJECT: ${{ vars['GCP_PROJECT'] }}
         run: |
-          if [ -z "$GCP_SA_KEY" ]; then
-            echo "::error::GCP_SA_KEY repository secret is not set. Create a service-account key JSON (Cloud Build Editor, Artifact Registry Writer, GKE Developer) and add it at Settings > Secrets and variables > Actions > Secrets."
+          if [ -z "$GCP_SA_KEY" ] || [ -z "$GCP_PROJECT" ]; then
+            echo "GCP configuration missing — skipping Cloud Build trigger."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
-          if [ -z "$GCP_PROJECT" ]; then
-            echo "::error::GCP_PROJECT repository variable is not set. Add the GCP project ID at Settings > Secrets and variables > Actions > Variables."
-          fi
-          [ -n "$GCP_SA_KEY" ] && [ -n "$GCP_PROJECT" ] || exit 1
+          echo "skip=false" >> "$GITHUB_OUTPUT"
 
       - id: auth
         name: Authenticate to GCP
+        if: steps.gcp_check.outputs.skip != 'true'
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GCP_SA_KEY }}
 
       - name: Set up Cloud SDK
+        if: steps.gcp_check.outputs.skip != 'true'
         uses: google-github-actions/setup-gcloud@v2
         with:
           version: '>= 480.0.0'
 
       - name: Trigger Cloud Build CI
+        if: steps.gcp_check.outputs.skip != 'true'
         env:
           GCP_PROJECT: ${{ vars['GCP_PROJECT'] }}
         run: |
