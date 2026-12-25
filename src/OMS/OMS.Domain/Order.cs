@@ -23,6 +23,19 @@ public sealed record Order(
 }
 
 /// <summary>
+/// FIX message types used in the OMS for third-party connectivity.
+/// </summary>
+public enum FixMessageType
+{
+    OrderSingle = 1,
+    OrderCancelReplace = 35, // 35 is the standard tag, but we use the name
+    OrderCancel = 4,
+    OrderStatusRequest = 9,
+    ExecutionReport = 8,
+}
+
+
+/// <summary>
 /// Order side (buy or sell).
 /// </summary>
 public enum OrderSide
