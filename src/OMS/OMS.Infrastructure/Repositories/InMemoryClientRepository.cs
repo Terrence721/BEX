@@ -1,22 +1,23 @@
+using System.Collections.Concurrent;
 using BEX.OMS.Domain;
 
 namespace BEX.OMS.Infrastructure.Repositories;
 
 /// <summary>
 /// In-memory implementation of IClientRepository (stands in for SQL-backed persistence).
+/// Thread-safe: registered as a singleton, so it is shared across all OMS requests.
 /// </summary>
 public class InMemoryClientRepository : IClientRepository
 {
-    private readonly Dictionary<string, Client> _clients = new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<string, Client> _clients = new(StringComparer.OrdinalIgnoreCase);
 
     public Client? GetById(string clientId) =>
         _clients.TryGetValue(clientId, out var client) ? client : null;
 
     public void Add(Client client)
     {
-        if (_clients.ContainsKey(client.ClientId))
+        if (!_clients.TryAdd(client.ClientId, client))
             throw new InvalidOperationException($"Client '{client.ClientId}' already exists.");
-        _clients[client.ClientId] = client;
     }
 
     public void Update(Client client)

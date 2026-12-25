@@ -24,6 +24,17 @@ public sealed class TcaService : ITcaService
         decimal commission,
         CancellationToken ct = default)
     {
+        // The record's identity fields double as the BigQuery grain (TCA queries key
+        // off client + instrument); null/blank ones would poison the streamed table.
+        if (string.IsNullOrWhiteSpace(tradeId))
+            throw new InvalidOperationException("A tradeId is required to record a TCA event.");
+        if (string.IsNullOrWhiteSpace(orderId))
+            throw new InvalidOperationException("An orderId is required to record a TCA event.");
+        if (string.IsNullOrWhiteSpace(clientId))
+            throw new InvalidOperationException("A clientId is required to record a TCA event.");
+        if (string.IsNullOrWhiteSpace(instrumentId))
+            throw new InvalidOperationException("An instrumentId is required to record a TCA event.");
+
         var record = new TcaRecord(tradeId, orderId, clientId, instrumentId, arrivalPrice, executionPrice, quantity, commission, DateTimeOffset.UtcNow);
         _repo.Add(record);
         Publish(record);

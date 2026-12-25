@@ -1,3 +1,5 @@
+// cspell:ignore EURUSD nostro Unheld
+
 using BEX.Settlement.Application;
 using BEX.Settlement.Domain;
 using BEX.Settlement.Infrastructure;
@@ -189,5 +191,59 @@ public class SettlementTests
         var instruction = await CreateInstructionAsync(service, settlementDateUtc: explicitDate);
 
         Assert.Equal(explicitDate, instruction.SettlementDateUtc);
+    }
+
+    // ---- cross-context settlement hold obligation ----
+
+    [Fact]
+    public async Task HeldClient_TransitionsThrowWithHoldReason()
+    {
+        var repo = new InMemorySettlementRepository();
+        var publisher = new InMemorySettlementEventPublisher();
+        var gate = new InMemorySettlementHoldGate();
+        gate.MarkHeld("client-held");
+        var service = new SettlementService(repo, publisher, gate);
+
+        var instruction = await CreateInstructionAsync(service, clientId: "client-held");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.ConfirmAsync(instruction.SettlementId, TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.FailAsync(instruction.SettlementId, "attempt while held", TestContext.Current.CancellationToken));
+
+        // State untouched: still Pending, nothing published
+        var after = await service.GetByIdAsync(instruction.SettlementId, TestContext.Current.CancellationToken);
+        Assert.Equal(SettlementStatus.Pending, after!.Status);
+        Assert.Empty(publisher.Published);
+    }
+
+    [Fact]
+    public async Task HeldClient_ReleaseAllowsTransitions()
+    {
+        var repo = new InMemorySettlementRepository();
+        var publisher = new InMemorySettlementEventPublisher();
+        var gate = new InMemorySettlementHoldGate();
+        gate.MarkHeld("client-held");
+        var service = new SettlementService(repo, publisher, gate);
+
+        var instruction = await CreateInstructionAsync(service, clientId: "client-held");
+        gate.MarkReleased("client-held");
+
+        Assert.True(await service.ConfirmAsync(instruction.SettlementId, TestContext.Current.CancellationToken));
+        Assert.True(await service.SettleAsync(instruction.SettlementId, TestContext.Current.CancellationToken));
+        var after = await service.GetByIdAsync(instruction.SettlementId, TestContext.Current.CancellationToken);
+        Assert.Equal(SettlementStatus.Settled, after!.Status);
+    }
+
+    [Fact]
+    public async Task UnheldClient_TransitionsUnaffectedByGate()
+    {
+        var gate = new InMemorySettlementHoldGate();
+        var service = new SettlementService(new InMemorySettlementRepository(), new InMemorySettlementEventPublisher(), gate);
+
+        var instruction = await CreateInstructionAsync(service, clientId: "client-free");
+
+        Assert.True(await service.ConfirmAsync(instruction.SettlementId, TestContext.Current.CancellationToken));
+        Assert.True(await service.SettleAsync(instruction.SettlementId, TestContext.Current.CancellationToken));
     }
 }

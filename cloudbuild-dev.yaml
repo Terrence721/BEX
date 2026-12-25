@@ -22,6 +22,16 @@ steps:
   dir: infra
   timeout: "300s"
 
+# ─────────────────────────────────────────────────────────────────────────────
+# 1b. .NET Restore — warm the package cache for the test step
+# ─────────────────────────────────────────────────────────────────────────────
+- id: dotnet-restore-dev
+  name: mcr.microsoft.com/dotnet/sdk:11.0
+  entrypoint: dotnet
+  args: ["restore", "tests/BEX.Integration.Tests/BEX.Integration.Tests.csproj", "-v", "normal"]
+  dir: .
+  timeout: "600s"
+
 - id: tf-apply-dev
   name: hashicorp/terraform:1.9.5
   entrypoint: terraform
@@ -32,14 +42,14 @@ steps:
     - "-var=region=${_TF_VAR_region}"
     - "-var=gke_deletion_protection=false"
   dir: infra
-  waitFor: ["tf-init-dev"]
+  waitFor: ["tf-init-dev", "dotnet-restore-dev"]
   timeout: "1800s"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 2. Configure kubectl for dev cluster
 # ─────────────────────────────────────────────────────────────────────────────
 - id: gke-auth-dev
-  name: gcr.io/cloud-builders/gke-deploy
+  name: gcr.io/cloud-builders/gcloud
   entrypoint: gcloud
   args:
     - "container"
@@ -52,34 +62,26 @@ steps:
   timeout: "120s"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 3. Deploy StrategyEngine.Api to dev (canary by traffic slice = 100% in dev)
+# 3. Deploy StrategyEngine.Api and Workbench to dev using kustomize overlay
+#    Dev runs 100% stable, no canary slice
 # ─────────────────────────────────────────────────────────────────────────────
 - id: deploy-api-dev
   name: gcr.io/cloud-builders/gke-deploy
   entrypoint: kubectl
   args:
-    - "set"
-    - "image"
-    - "deployment/strategy-engine-api"
-    - "strategy-engine-api=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/strategy-engine-api:dev-latest"
-    - "-n"
-    - "${_NAMESPACE}"
+    - "apply"
+    - "-k"
+    - "k8s/overlays/dev"
   waitFor: ["gke-auth-dev"]
   timeout: "120s"
 
-# ─────────────────────────────────────────────────────────────────────────────
-# 4. Deploy Workbench to dev
-# ─────────────────────────────────────────────────────────────────────────────
 - id: deploy-workbench-dev
   name: gcr.io/cloud-builders/gke-deploy
   entrypoint: kubectl
   args:
-    - "set"
-    - "image"
-    - "deployment/workbench"
-    - "workbench=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/workbench:dev-latest"
-    - "-n"
-    - "${_NAMESPACE}"
+    - "apply"
+    - "-k"
+    - "k8s/overlays/dev"
   waitFor: ["gke-auth-dev"]
   timeout: "120s"
 
@@ -87,17 +89,17 @@ steps:
 # 5. Run automated integration tests against dev
 # ─────────────────────────────────────────────────────────────────────────────
 - id: integration-tests-dev
-  name: mcr.microsoft.com/dotnet/sdk:10.0
+  name: mcr.microsoft.com/dotnet/sdk:11.0
   entrypoint: dotnet
   args:
     - "test"
-    - "tests/StrategyEngine.Integration.Tests/StrategyEngine.Integration.Tests.csproj"
-    - "--no-build"
+    - "tests/BEX.Integration.Tests/BEX.Integration.Tests.csproj"
+    - "--no-restore"
     - "-v"
     - "normal"
   dir: .
-  waitFor: ["deploy-api-dev", "deploy-workbench-dev"]
-  timeout: "600s"
+  waitFor: ["deploy-api-dev", "deploy-workbench-dev", "dotnet-restore-dev"]
+  timeout: "900s"
 
 options:
   logging: CLOUD_LOGGING_ONLY

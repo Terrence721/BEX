@@ -93,20 +93,24 @@ variable "sql_user_password" {
   sensitive   = true
 }
 
-variable "dr_region" {
-  description = "Disaster-recovery GCP region for the replica cluster + Cloud SQL read replica."
-  type        = string
-  default     = "us-east1"
-}
-
-variable "dr_zones" {
-  description = "Availability zones for the DR GKE cluster node pool."
-  type        = list(string)
-  default     = ["us-east1-b", "us-east1-c"]
-}
-
-variable "dr_vpc_subnetwork_cidr" {
-  description = "CIDR for the DR regional subnet hosting the DR GKE cluster."
-  type        = string
-  default     = "10.5.0.0/18"
-}
+# DR region variables (Phase 2) — not applied in Phase 1 us-central1-only deployments.
+# When Phase 2 is ready, uncomment the block below and override dr_region/dr_zones
+# dr_vpc_subnetwork_cidr in a tfvars file.
+#
+# variable "dr_region" {
+#   description = "Disaster-recovery GCP region for the replica cluster + Cloud SQL read replica."
+#   type        = string
+#   default     = "us-east1"
+# }
+#
+# variable "dr_zones" {
+#   description = "Availability zones for the DR GKE cluster node pool."
+#   type        = list(string)
+#   default     = ["us-east1-b", "us-east1-c"]
+# }
+#
+# variable "dr_vpc_subnetwork_cidr" {
+#   description = "CIDR for the DR regional subnet hosting the DR GKE cluster."
+#   type        = string
+#   default     = "10.5.0.0/18"
+# }

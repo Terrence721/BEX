@@ -76,6 +76,7 @@ app.Use(async (context, next) =>
 });
 
 app.MapOpenApi();
+app.MapSwagger();
 app.MapStrategyEngineEndpoints();
 
 app.Run();

@@ -1,5 +1,6 @@
 using BEX.StrategyEngine.Domain;
 using BEX.StrategyEngine.Infrastructure;
+using MediatR;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,6 +19,9 @@ public static class DependencyInjection
     {
         // Infrastructure (repositories, external services, migrations)
         services.AddStrategyEngineInfrastructure(configuration);
+
+        // MediatR for CQRS — registers all handlers from the assembly
+        services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
 
         // Application use cases / handlers
         services.AddScoped<IMarketDataService, MarketDataService>();

@@ -37,10 +37,20 @@ steps:
   timeout: "600s"
 
 # ─────────────────────────────────────────────────────────────────────────────
+# 1b. .NET Restore — warm the package cache for the test step
+# ─────────────────────────────────────────────────────────────────────────────
+- id: dotnet-restore-uat
+  name: mcr.microsoft.com/dotnet/sdk:11.0
+  entrypoint: dotnet
+  args: ["restore", "tests/BEX.Integration.Tests/BEX.Integration.Tests.csproj", "-v", "normal"]
+  dir: .
+  timeout: "600s"
+
+# ─────────────────────────────────────────────────────────────────────────────
 # 2. Configure kubectl for UAT cluster
 # ─────────────────────────────────────────────────────────────────────────────
 - id: gke-auth-uat
-  name: gcr.io/cloud-builders/gke-deploy
+  name: gcr.io/cloud-builders/gcloud
   entrypoint: gcloud
   args:
     - "container"
@@ -49,11 +59,11 @@ steps:
     - "${_CLUSTER}"
     - "--region=${_REGION}"
     - "--project=${_GCP_PROJECT}"
-  waitFor: ["tf-plan-uat"]
+  waitFor: ["tf-plan-uat", "dotnet-restore-uat"]
   timeout: "120s"
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 3. Deploy StrategyEngine.Api canary (10% traffic via Gateway/API Gateway)
+# 3. Deploy StrategyEngine.Api canary (10% traffic via kustomize overlay)
 #    Uses a canary Deployment + Service + HTTPRoute weight
 # ─────────────────────────────────────────────────────────────────────────────
 - id: deploy-api-uat-canary
@@ -61,14 +71,12 @@ steps:
   entrypoint: kubectl
   args:
     - "apply"
-    - "-f"
-    - "-"
-  dir: .
+    - "-k"
+    - "k8s/overlays/uat"
   waitFor: ["gke-auth-uat"]
   timeout: "120s"
   env:
     - "CANARY_IMAGE=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/strategy-engine-api:uat-latest"
-    - "CANARY_WEIGHT=${_CANARY_WEIGHT:-10}"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 4. Deploy Workbench canary (same slice)
@@ -78,30 +86,54 @@ steps:
   entrypoint: kubectl
   args:
     - "apply"
-    - "-f"
-    - "-"
-  dir: .
+    - "-k"
+    - "k8s/overlays/uat"
   waitFor: ["gke-auth-uat"]
   timeout: "120s"
   env:
     - "CANARY_IMAGE=${_REGION}-docker.pkg.dev/${_GCP_PROJECT}/${_REPOSITORY}/workbench:uat-latest"
-    - "CANARY_WEIGHT=${_CANARY_WEIGHT:-10}"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4b. Apply the requested canary weight to the HTTPRoute.
+#     Same as prod: kustomize does no env substitution, so the overlay's fixed
+#     90/10 split is only the default and the trigger's _CANARY_WEIGHT is applied
+#     here. The default (10) is declared in the `substitutions:` block below —
+#     a bash-style ${_VAR:-default} inside a step is inert under Cloud Build's
+#     substitution pass.
+# ─────────────────────────────────────────────────────────────────────────────
+- id: set-canary-weight
+  name: gcr.io/cloud-builders/gke-deploy
+  entrypoint: sh
+  args:
+    - "-c"
+    - |
+      set -e
+      WEIGHT="${_CANARY_WEIGHT}"
+      if ! [[ "$WEIGHT" =~ ^[0-9]+$ ]] || [ "$WEIGHT" -lt 0 ] || [ "$WEIGHT" -gt 100 ]; then
+        echo "ERROR: _CANARY_WEIGHT must be an integer in [0,100], got: $WEIGHT" >&2
+        exit 1
+      fi
+      STABLE=$((100 - WEIGHT))
+      kubectl patch HTTPRoute/strategy-engine-route -n "${_NAMESPACE}" --type=strategic -p \
+        "{\"spec\":{\"rules\":[{\"matches\":[{\"path\":{\"type\":\"PathPrefix\",\"value\":\"/\"}}],\"backendRefs\":[{\"name\":\"strategy-engine-api\",\"port\":80,\"weight\":$STABLE},{\"name\":\"strategy-engine-api-canary\",\"port\":80,\"weight\":$WEIGHT}]}]}}"
+  waitFor: ["deploy-api-uat-canary", "deploy-workbench-uat-canary"]
+  timeout: "120s"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 5. Automated smoke / integration tests against UAT canary
 # ─────────────────────────────────────────────────────────────────────────────
 - id: smoke-tests-uat
-  name: mcr.microsoft.com/dotnet/sdk:10.0
+  name: mcr.microsoft.com/dotnet/sdk:11.0
   entrypoint: dotnet
   args:
     - "test"
-    - "tests/StrategyEngine.Integration.Tests/StrategyEngine.Integration.Tests.csproj"
-    - "--no-build"
+    - "tests/BEX.Integration.Tests/BEX.Integration.Tests.csproj"
+    - "--no-restore"
     - "-v"
     - "normal"
   dir: .
-  waitFor: ["deploy-api-uat-canary", "deploy-workbench-uat-canary"]
-  timeout: "600s"
+  waitFor: ["deploy-api-uat-canary", "deploy-workbench-uat-canary", "dotnet-restore-uat"]
+  timeout: "900s"
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 6. Manual approval gate — configured at trigger level (--require-approval)
@@ -112,9 +144,16 @@ steps:
   name: gcr.io/cloud-builders/gcloud
   entrypoint: echo
   args:
-    - "UAT canary deployed at ${_CANARY_WEIGHT:-10}% — awaiting manual approval to promote to 100%"
+    - "UAT canary deployed at ${_CANARY_WEIGHT}% — awaiting manual approval to promote to 100%"
   waitFor: ["smoke-tests-uat"]
   timeout: "60s"
+
+# defaults for optional substitutions. Declared here (Cloud Build-native) rather
+# than via bash-style ${_VAR:-default} inside steps, which is inert: Cloud Build's
+# substitution pass rewrites ${_VAR} to an empty string for an unset variable, so
+# the :-default suffix never reaches the shell.
+substitutions:
+  _CANARY_WEIGHT: "10"
 
 options:
   logging: CLOUD_LOGGING_ONLY

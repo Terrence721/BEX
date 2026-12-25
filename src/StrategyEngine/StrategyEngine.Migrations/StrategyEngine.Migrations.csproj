@@ -7,6 +7,15 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
 
+  <!-- ASP.NET Core shared framework so the idle/readiness path can host Kestrel:
+       under the Aspire host, DCP owns the host port (5098) and forwards it to the
+       internal port Kestrel binds via the ASP.NET Core URLs environment setting —
+       the same contract every other BEX API uses. A plain console app must not
+       hand-roll HttpListener on the host port. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\StrategyEngine.Infrastructure\StrategyEngine.Infrastructure.csproj" />
   </ItemGroup>
@@ -14,8 +23,8 @@
   <!-- The migration/seed SQL ships with the published binary so the runner
        works from a checked-out repo or a deployed one, the same way. -->
   <ItemGroup>
-    <None Include="..\..\db\migrations\*.sql" CopyToOutputDirectory="PreserveNewest" Link="migrations\%(Filename)%(Extension)" />
-    <None Include="..\..\db\seeds\*.sql" CopyToOutputDirectory="PreserveNewest" Link="seeds\%(Filename)%(Extension)" />
+    <None Include="..\..\..\db\migrations\*.sql" CopyToOutputDirectory="PreserveNewest" Link="migrations\%(Filename)%(Extension)" />
+    <None Include="..\..\..\db\seeds\*.sql" CopyToOutputDirectory="PreserveNewest" Link="seeds\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

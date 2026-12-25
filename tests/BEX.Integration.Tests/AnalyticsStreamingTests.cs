@@ -139,6 +139,92 @@ public class AnalyticsStreamingTests
         Assert.Null(ev.RejectReason);
     }
 
+    [Fact]
+    public void TradeEvent_FromFilledReport_UsesCumulativeQuantityAndAveragePrice()
+    {
+        // A fill flows through: CumQty is populated and the average fill price wins.
+        var report = new ExecutionReport(
+            OrderId: "order-3b",
+            ClientId: "client-3",
+            InstrumentId: "USDJPY",
+            Side: OrderSide.Sell,
+            Type: OrderType.Limit,
+            TimeInForce: TimeInForce.GTC,
+            Qty: 500m,
+            LimitPrice: 148.2m,
+            Status: OrderStatus.Filled,
+            LeavesQty: 0m,
+            CumQty: 400m,
+            AvgPx: 148.15m,
+            LastPx: 148.10m,
+            LastQty: 100m,
+            ExecutionId: "exec-2",
+            RejectReason: null,
+            TransactTime: DateTimeOffset.UtcNow);
+
+        var ev = TradeEvent.From(report);
+
+        Assert.Equal("Filled", ev.Status);
+        Assert.Equal(400m, ev.Qty);   // CumQty > 0, so the cumulative fill quantity wins
+        Assert.Equal(148.15m, ev.Price); // the average price when one is present
+    }
+
+    [Fact]
+    public void TradeEvent_FromReportWithoutAveragePrice_FallsBackToLastPrice()
+    {
+        var report = new ExecutionReport(
+            OrderId: "order-3c",
+            ClientId: "client-3",
+            InstrumentId: "USDJPY",
+            Side: OrderSide.Sell,
+            Type: OrderType.Limit,
+            TimeInForce: TimeInForce.GTC,
+            Qty: 250m,
+            LimitPrice: 148.2m,
+            Status: OrderStatus.PartiallyFilled,
+            LeavesQty: 150m,
+            CumQty: 100m,
+            AvgPx: null,
+            LastPx: 148.10m,
+            LastQty: 50m,
+            ExecutionId: "exec-3",
+            RejectReason: null,
+            TransactTime: DateTimeOffset.UtcNow);
+
+        var ev = TradeEvent.From(report);
+
+        Assert.Equal(148.10m, ev.Price); // no average — the last trade price is carried
+    }
+
+    [Fact]
+    public void TradeEvent_FromRejectedReport_CarriesTheRejectReason()
+    {
+        var report = new ExecutionReport(
+            OrderId: "order-3d",
+            ClientId: "client-3",
+            InstrumentId: "USDJPY",
+            Side: OrderSide.Sell,
+            Type: OrderType.Limit,
+            TimeInForce: TimeInForce.GTC,
+            Qty: 250m,
+            LimitPrice: 148.2m,
+            Status: OrderStatus.Rejected,
+            LeavesQty: 0m,
+            CumQty: 0m,
+            AvgPx: null,
+            LastPx: null,
+            LastQty: null,
+            ExecutionId: null,
+            RejectReason: "Price band",
+            TransactTime: DateTimeOffset.UtcNow);
+
+        var ev = TradeEvent.From(report);
+
+        Assert.Equal("Rejected", ev.Status);
+        Assert.Equal("Price band", ev.RejectReason);
+        Assert.Null(ev.Price); // a rejected order carries no fill price at all
+    }
+
     // --- helpers (self-contained, mirroring MultiRegionFailoverTests) ---
 
     private static string ReadTerraform(string fileName)

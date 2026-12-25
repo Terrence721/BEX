@@ -10,8 +10,17 @@ public sealed class RiskService : IRiskService
     private readonly IRiskCheckRepository _riskCheckRepository;
     private readonly IRiskLimitRepository _riskLimitRepository;
     private readonly IRiskBreachRepository _riskBreachRepository;
+    private readonly IRiskExecutionCorrelationConsumer? _correlationConsumer;
 
     public RiskService(IRiskCheckRepository riskCheckRepository, IRiskLimitRepository riskLimitRepository,
+        IRiskBreachRepository riskBreachRepository, IRiskExecutionCorrelationConsumer? correlationConsumer = null)
+        : this(riskCheckRepository, riskLimitRepository, riskBreachRepository)
+    {
+        _correlationConsumer = correlationConsumer;
+    }
+
+    // Explicit chained ctor (parameterless) preserves new RiskService(check, limit, breach) calls.
+    private RiskService(IRiskCheckRepository riskCheckRepository, IRiskLimitRepository riskLimitRepository,
         IRiskBreachRepository riskBreachRepository)
     {
         _riskCheckRepository = riskCheckRepository;
@@ -74,7 +83,7 @@ public sealed class RiskService : IRiskService
         var existing = _riskLimitRepository.GetById(limit.LimitId);
         if (existing is not null)
         {
-            _riskLimitRepository.Update(limit with { CreatedAt = existing.CreatedAt });
+            _riskLimitRepository.Update(limit);
         }
         else
         {
@@ -117,5 +126,20 @@ public sealed class RiskService : IRiskService
     public Task<bool> AcknowledgeRiskBreachAsync(string breachId, CancellationToken cancellationToken = default)
     {
         return Task.FromResult(_riskBreachRepository.Acknowledge(breachId));
+    }
+
+    /// <summary>
+    /// Correlates one executed fill against the client's active risk limits.
+    /// Delegates to the correlation consumer if one is registered; otherwise this is a no-op.
+    /// </summary>
+    public async Task<IReadOnlyList<RiskBreach>> CorrelateExecutionAsync(ExecutionCorrelationEvent executionEvent,
+        CancellationToken cancellationToken = default)
+    {
+        if (_correlationConsumer is not null)
+        {
+            return await Task.FromResult(_correlationConsumer.Consume(executionEvent));
+        }
+
+        return Array.Empty<RiskBreach>();
     }
 }

@@ -16,10 +16,24 @@
   <ItemGroup>
     <!-- cspell:disable-next-line -->
     <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\OMS\OMS.Application\OMS.Application.csproj" />
+    <ProjectReference Include="..\..\src\Analytics\Analytics.Api\Analytics.Api.csproj">
+      <Aliases>AnalyticsApiProgram</Aliases>
+    </ProjectReference>
+    <ProjectReference Include="..\..\src\OMS\OMS.Api\OMS.Api.csproj">
+      <Aliases>OmsApiProgram</Aliases>
+    </ProjectReference>
+    <ProjectReference Include="..\..\src\Risk\Risk.Api\Risk.Api.csproj">
+      <Aliases>RiskApiProgram</Aliases>
+    </ProjectReference>
+    <ProjectReference Include="..\..\src\Pricing\Pricing.Api\Pricing.Api.csproj">
+      <Aliases>PricingApiProgram</Aliases>
+    </ProjectReference>
+    <ProjectReference Include="..\..\src\Pricing\Pricing.Application\Pricing.Application.csproj" />
+    <ProjectReference Include="..\..\src\Pricing\Pricing.Domain\Pricing.Domain.csproj" />
     <ProjectReference Include="..\..\src\OMS\OMS.Domain\OMS.Domain.csproj" />
     <ProjectReference Include="..\..\src\OMS\OMS.Infrastructure\OMS.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\Risk\Risk.Application\Risk.Application.csproj" />
@@ -28,11 +42,21 @@
     <ProjectReference Include="..\..\src\Analytics\Analytics.Domain\Analytics.Domain.csproj" />
     <ProjectReference Include="..\..\src\StrategyEngine\StrategyEngine.Application\StrategyEngine.Application.csproj" />
     <ProjectReference Include="..\..\src\StrategyEngine\StrategyEngine.Domain\StrategyEngine.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Compliance\Compliance.Api\Compliance.Api.csproj">
+      <Aliases>ComplianceApiProgram</Aliases>
+    </ProjectReference>
     <ProjectReference Include="..\..\src\Compliance\Compliance.Application\Compliance.Application.csproj" />
     <ProjectReference Include="..\..\src\Compliance\Compliance.Domain\Compliance.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Compliance\Compliance.Infrastructure\Compliance.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\Settlement\Settlement.Api\Settlement.Api.csproj">
+      <Aliases>SettlementApiProgram</Aliases>
+    </ProjectReference>
     <ProjectReference Include="..\..\src\Settlement\Settlement.Application\Settlement.Application.csproj" />
     <ProjectReference Include="..\..\src\Settlement\Settlement.Domain\Settlement.Domain.csproj" />
     <ProjectReference Include="..\..\src\Settlement\Settlement.Infrastructure\Settlement.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\ReferenceData\ReferenceData.Api\ReferenceData.Api.csproj">
+      <Aliases>ReferenceDataApiProgram</Aliases>
+    </ProjectReference>
     <ProjectReference Include="..\..\src\ReferenceData\ReferenceData.Application\ReferenceData.Application.csproj" />
     <ProjectReference Include="..\..\src\ReferenceData\ReferenceData.Domain\ReferenceData.Domain.csproj" />
     <ProjectReference Include="..\..\src\ReferenceData\ReferenceData.Infrastructure\ReferenceData.Infrastructure.csproj" />

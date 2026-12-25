@@ -1,4 +1,4 @@
-using System.IO;
+// cspell:disable-next-line
 using Xunit;
 
 namespace BEX.Integration.Tests;
@@ -35,6 +35,7 @@ public class MultiRegionFailoverTests
         Assert.Contains("google_compute_backend_service\" \"bex_primary\"", active);
         Assert.Contains("google_compute_backend_service\" \"bex_dr\"", active);
         Assert.Contains("google_compute_health_check\" \"bex_backend\"", active);
+        // cspell:disable-next-line
         Assert.Contains("healthz", active);
     }
 
@@ -59,6 +60,7 @@ public class MultiRegionFailoverTests
 
     /// <summary>
     /// Walks up from the test binary location to the repo root (the directory that holds
+    /// cspell:disable-next-line
     /// BEX.slnx), so the assertion works regardless of where the test host runs from.
     /// </summary>
     private static string RepoRoot
@@ -66,6 +68,7 @@ public class MultiRegionFailoverTests
         get
         {
             var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            // cspell:disable-next-line
             while (dir is not null && !dir.EnumerateFileSystemInfos("BEX.slnx").Any())
             {
                 dir = dir.Parent;
@@ -73,6 +76,7 @@ public class MultiRegionFailoverTests
 
             return dir?.FullName
                    ?? throw new DirectoryNotFoundException(
+                       // cspell:disable-next-line
                        "Could not locate the BEX repo root (BEX.slnx) walking up from " + AppContext.BaseDirectory);
         }
     }

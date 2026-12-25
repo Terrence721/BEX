@@ -33,6 +33,7 @@ app.Use(async (context, next) =>
 });
 
 app.MapOpenApi();
+app.MapSwagger();
 app.MapReferenceDataEndpoints();
 
 app.Run();

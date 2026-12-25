@@ -4,6 +4,7 @@ namespace BEX.StrategyEngine.Application;
 
 /// <summary>
 /// Implementation of market data processing.
+/// Processes ticks via IMarketDataReactive so the in-memory price provider is updated.
 /// </summary>
 public sealed class MarketDataService : IMarketDataService
 {
@@ -14,9 +15,10 @@ public sealed class MarketDataService : IMarketDataService
         _marketData = marketData;
     }
 
-    public Task ProcessTickAsync(Tick tick, CancellationToken cancellationToken = default)
+    public async Task ProcessTickAsync(Tick tick, CancellationToken cancellationToken = default)
     {
+        // Update the in-memory provider
         _marketData.OnMarketDataUpdate(tick);
-        return Task.CompletedTask;
+        await Task.CompletedTask;
     }
 }

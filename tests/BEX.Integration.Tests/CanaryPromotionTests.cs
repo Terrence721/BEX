@@ -1,6 +1,7 @@
+// cspell:ignore Twap
+
 using BEX.OMS.Domain;
 using BEX.StrategyEngine.Domain;
-using Xunit;
 
 namespace BEX.Integration.Tests;
 
@@ -48,6 +49,86 @@ public class CanaryPromotionTests
         var first = ExecutionStrategyFactory.Pick(a, "corp-desk");
         var second = ExecutionStrategyFactory.Pick(a, "corp-desk");
         Assert.Equal(first, second);
+    }
+
+    [Fact]
+    public void HalfWeight_RoutesAboutHalfOfClientsToTheCanaryStrategy()
+    {
+        // Weight 50 means bucket < 50 → canary, i.e. exactly half the 100 buckets.
+        // Over a large synthetic client population the observed canary fraction must be
+        // close to 50% — a weight that silently stopped meaning "traffic share"
+        // (e.g. bucketing changed to a different modulus) would fall outside this band.
+        var a = Assignment(50);
+        var canary = 0;
+        const int clients = 10_000;
+        for (var i = 0; i < clients; i++)
+        {
+            if (ExecutionStrategyFactory.Pick(a, $"client-{i}").StrategyId == "mm-canary")
+                canary++;
+        }
+
+        var fraction = canary / (double)clients;
+        Assert.InRange(fraction, 0.45, 0.55);
+    }
+
+    [Fact]
+    public void OnePercentWeight_RoutesAboutOnePercentOfClientsToTheCanaryStrategy()
+    {
+        // The prod pipeline promotes at a 5% slice and the k8s base route ships 10%; a 1%
+        // slice must be genuinely small. Bucket 0 is the only canary bucket at weight 1.
+        var a = Assignment(1);
+        var canary = 0;
+        const int clients = 10_000;
+        for (var i = 0; i < clients; i++)
+        {
+            if (ExecutionStrategyFactory.Pick(a, $"client-{i}").StrategyId == "mm-canary")
+                canary++;
+        }
+
+        var fraction = canary / (double)clients;
+        Assert.InRange(fraction, 0.0, 0.04);
+    }
+
+    [Fact]
+    public void CanaryVersionSetWithZeroWeight_StaysOnStable()
+    {
+        // A canary strategy id alone is not enough: HasCanary additionally requires
+        // weight > 0. (The zero-weight test above covers the id-less variant.)
+        var a = new StrategyAssignment(
+            "c", "Spot", "mm-1", "1.0", DateTimeOffset.UnixEpoch,
+            "mm-canary", "1.1", 0);
+        Assert.False(a.HasCanary);
+
+        var (id, v) = ExecutionStrategyFactory.Pick(a, "client-1");
+        Assert.Equal("mm-1", id);
+        Assert.Equal("1.0", v);
+    }
+
+    [Fact]
+    public void ResolveExecutionStrategy_UnregisteredCanaryStrategy_Throws()
+    {
+        // Full weight routes every client to the canary id; if that id is missing from
+        // the registry the failure must be a loud, actionable error — not a null strategy
+        // or an opaque request-time crash.
+        var repo = new InMemoryStrategyAssignmentRepository(Assignment(100));
+        var factory = new ExecutionStrategyFactory(
+            repo,
+            new Dictionary<string, Func<IExecutionStrategy>>
+            {
+                ["mm-1"] = () => new TwapExecutionStrategy("mm-1", "1.0", new InMemoryLatestPriceProvider())
+            });
+
+        var ex = Assert.Throws<InvalidOperationException>(() => factory.ResolveExecutionStrategy("c", "Spot"));
+        Assert.Contains("mm-canary", ex.Message);
+    }
+
+    [Fact]
+    public void GetAssignment_MissingClient_Throws()
+    {
+        var repo = new InMemoryStrategyAssignmentRepository(Assignment(50));
+
+        var ex = Assert.Throws<InvalidOperationException>(() => repo.GetAssignment("someone-else", "Spot"));
+        Assert.Contains("someone-else", ex.Message);
     }
 
     [Fact]

@@ -13,6 +13,8 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =
 
 // Application layer (delegates to Infrastructure for Cloud SQL repositories)
 builder.Services.AddPricingApplication(builder.Configuration);
+builder.Services.AddOpenApi();
+builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
@@ -32,6 +34,8 @@ app.Use(async (context, next) =>
     }
 });
 
+app.MapOpenApi();
+app.MapSwagger();
 app.MapPricingEndpoints();
 
 app.Run();

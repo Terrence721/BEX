@@ -1,4 +1,4 @@
-# cSpell:ignore ASPNETCORE
+# cSpell:ignore ASPNETCORE readyz
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -20,7 +20,7 @@ spec:
       serviceAccountName: strategy-engine-api
       containers:
       - name: strategy-engine-api
-        image: PLACEHOLDER_IMAGE
+        image: PLACEHOLDER_API_IMAGE
         ports:
         - containerPort: 8080
           name: http
@@ -41,13 +41,13 @@ spec:
             memory: "1Gi"
         livenessProbe:
           httpGet:
-            path: /health/live
+            path: /healthz
             port: 8080
           initialDelaySeconds: 10
           periodSeconds: 10
         readinessProbe:
           httpGet:
-            path: /health/ready
+            path: /readyz
             port: 8080
           initialDelaySeconds: 5
           periodSeconds: 5

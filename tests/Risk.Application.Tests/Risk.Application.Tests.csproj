@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net11.0</TargetFramework>
+    <TestingPlatformDotnetTestSupport>true</TestingPlatformDotnetTestSupport>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- cspell:disable-next-line -->
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- cspell:disable-next-line -->
+    <PackageReference Include="xunit.v3.mtp-v2" Version="4.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Risk\Risk.Application\Risk.Application.csproj" />
+    <ProjectReference Include="..\..\src\Risk\Risk.Domain\Risk.Domain.csproj" />
+    <ProjectReference Include="..\..\src\Risk\Risk.Infrastructure\Risk.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

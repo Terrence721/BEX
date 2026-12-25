@@ -127,7 +127,18 @@ public sealed class SqlOrderRepository : IOrderRepository
         command.Parameters.AddWithValue("@Status", order.Status.ToString());
         command.Parameters.AddWithValue("@CreatedAtUtc", order.CreatedAt);
 
-        command.ExecuteNonQuery();
+        try
+        {
+            command.ExecuteNonQuery();
+        }
+        catch (SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
+        {
+            // Order ids are the primary key. Re-submitting an id that already exists is a
+            // duplicate (HTTP 400 via the OMS error middleware), not a server fault (500) —
+            // this mirrors the InMemoryOrderRepository the tests pin against, which throws
+            // InvalidOperationException for an existing id.
+            throw new InvalidOperationException($"Order '{order.OrderId}' already exists.");
+        }
     }
 
     public void Update(Order order)

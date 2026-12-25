@@ -35,33 +35,6 @@ output "sql_user" {
   value       = google_sql_user.bex_app.name
 }
 
-output "dr_gke_cluster_name" {
-  description = "DR GKE cluster name (kubectl context target)."
-  value       = google_container_cluster.bex_dr.name
-}
-
-output "dr_gke_cluster_endpoint" {
-  description = "Private endpoint of the DR GKE control plane (VPC-only)."
-  value       = google_container_cluster.bex_dr.endpoint
-}
-
-output "dr_sql_instance_name" {
-  description = "DR Cloud SQL read-replica instance name."
-  value       = google_sql_database_instance.bex_replica.name
-}
-
-output "dr_sql_private_ip" {
-  description = "Private IP of the DR Cloud SQL read replica (VPC-only)."
-  value       = google_sql_database_instance.bex_replica.private_ip_address
-}
-
-output "dr_region" {
-  description = "Disaster-recovery region."
-  value       = var.dr_region
-}
-
-# cSpell:ignore pubsub
-
 output "trade_events_topic" {
   description = "Pub/Sub topic the OMS publishes trade events into (Phase 6.3)."
   value       = google_pubsub_topic.bex_trade_events.name

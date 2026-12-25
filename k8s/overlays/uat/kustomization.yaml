@@ -9,7 +9,9 @@ resources:
 - ../../base/deployment-api-canary.yaml
 - ../../base/service-api.yaml
 - ../../base/service-workbench.yaml
-- ../../base/httproute.yaml
+# cspell:ignore httproute
+- ../../base/canary-validation-job.yaml
+
 
 # UAT canary weight controlled by Cloud Build substitution
 # Default 10% canary, 90% stable
@@ -30,12 +32,12 @@ patches:
           weight: 10
 
 images:
-- name: PLACEHOLDER_IMAGE
+- name: PLACEHOLDER_API_IMAGE
   newName: us-central1-docker.pkg.dev/PROJECT_ID/bex-images/strategy-engine-api
   newTag: uat-latest
 - name: PLACEHOLDER_CANARY_IMAGE
   newName: us-central1-docker.pkg.dev/PROJECT_ID/bex-images/strategy-engine-api
   newTag: uat-latest
-- name: PLACEHOLDER_IMAGE
+- name: PLACEHOLDER_WORKBENCH_IMAGE
   newName: us-central1-docker.pkg.dev/PROJECT_ID/bex-images/workbench
   newTag: uat-latest

@@ -43,9 +43,17 @@ public sealed class CurrencyTests
     }
 
     [Fact]
-    public void Currency_EnumValuesAreDistinct()
+    public void Currency_ValueEquality_DistinguishesCurrencies()
     {
-        Assert.Equal("USD", "USD");
+        // cspell:ignore JPY
+        var usd = new Currency("USD", "US Dollar", 2, 0.01m) { CreatedAtUtc = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero) };
+        var eur = new Currency("EUR", "Euro", 2, 0.01m) { CreatedAtUtc = usd.CreatedAtUtc };
+
+        // Distinct ISO codes → distinct records, even with identical shape.
+        Assert.NotEqual(usd, eur);
+        // Same fields (same explicit stamp — the auto-stamped default differs per
+        // instance and would break value equality) → same record.
+        Assert.Equal(usd, new Currency("USD", "US Dollar", 2, 0.01m) { CreatedAtUtc = usd.CreatedAtUtc });
     }
 }
 
@@ -188,6 +196,16 @@ public sealed class HolidayTests
         Assert.Equal("Christmas Day", holiday.Description);
         Assert.Equal("Europe", holiday.Region);
         Assert.Equal(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), holiday.CreatedAtUtc);
+    }
+
+    [Fact]
+    public void Holiday_DefaultCreatedAtUtc_WhenNotSupplied()
+    {
+        var before = DateTimeOffset.UtcNow;
+        var holiday = new Holiday("HOL-003", "USDCNY", new DateOnly(2026, 3, 2), "Tet", "Asia");
+        var after = DateTimeOffset.UtcNow;
+
+        Assert.InRange(holiday.CreatedAtUtc, before, after);
     }
 
     [Fact]
