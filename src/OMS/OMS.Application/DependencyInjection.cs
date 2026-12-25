@@ -27,6 +27,7 @@ public static class DependencyInjection
         // Application use cases / handlers
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IExecutionReportService, ExecutionReportService>();
+        services.AddScoped<IClientService, ClientService>();
 
         return services;
     }

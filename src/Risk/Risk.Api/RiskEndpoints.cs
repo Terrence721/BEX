@@ -79,6 +79,53 @@ public static class RiskEndpoints
         .Produces(StatusCodes.Status204NoContent)
         .Produces(StatusCodes.Status404NotFound);
 
+        // Calculate Basel III required capital for a client's exposure
+        app.MapPost("/api/risk/capital", async (CalculateCapitalRequest dto, IRiskService riskService) =>
+        {
+            var capital = await riskService.CalculateCapitalAsync(dto.ClientId, dto.ExposureAtDefault, dto.RiskWeight);
+            return Results.Ok(capital);
+        })
+        .WithName("CalculateCapital")
+        .Produces<BaselIIICapital>(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status400BadRequest);
+
+        // Get all unacknowledged risk breaches
+        app.MapGet("/api/risk/breaches/unacknowledged", async (IRiskService riskService) =>
+        {
+            var breaches = await riskService.GetUnacknowledgedRiskBreachesAsync();
+            return Results.Ok(breaches);
+        })
+        .WithName("GetUnacknowledgedRiskBreaches")
+        .Produces<IEnumerable<RiskBreach>>(StatusCodes.Status200OK);
+
+        // Get risk breaches for a client
+        app.MapGet("/api/risk/breaches/client/{clientId}", async (string clientId, IRiskService riskService) =>
+        {
+            var breaches = await riskService.GetRiskBreachesByClientAsync(clientId);
+            return Results.Ok(breaches);
+        })
+        .WithName("GetRiskBreachesByClient")
+        .Produces<IEnumerable<RiskBreach>>(StatusCodes.Status200OK);
+
+        // Get risk breaches by severity
+        app.MapGet("/api/risk/breaches/severity/{severity}", async (RiskSeverity severity, IRiskService riskService) =>
+        {
+            var breaches = await riskService.GetRiskBreachesBySeverityAsync(severity);
+            return Results.Ok(breaches);
+        })
+        .WithName("GetRiskBreachesBySeverity")
+        .Produces<IEnumerable<RiskBreach>>(StatusCodes.Status200OK);
+
+        // Acknowledge a risk breach
+        app.MapPost("/api/risk/breaches/{breachId}/acknowledge", async (string breachId, IRiskService riskService) =>
+        {
+            var acknowledged = await riskService.AcknowledgeRiskBreachAsync(breachId);
+            return acknowledged ? Results.NoContent() : Results.NotFound();
+        })
+        .WithName("AcknowledgeRiskBreach")
+        .Produces(StatusCodes.Status204NoContent)
+        .Produces(StatusCodes.Status404NotFound);
+
         return app;
     }
 
@@ -95,4 +142,9 @@ public static class RiskEndpoints
         RiskLimitType LimitType,
         decimal LimitValue,
         bool IsActive = true);
+
+    public sealed record CalculateCapitalRequest(
+        string ClientId,
+        decimal ExposureAtDefault,
+        decimal RiskWeight);
 }
