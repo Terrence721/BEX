@@ -1,10 +1,10 @@
 # 📝 TODO
 
-**Last Updated:** December 23, 2026 (Phase 5 + Apigee reconciliation complete)
+**Last Updated:** December 23, 2026 (Phase 6.4 Looker Studio TCA dashboards done (#153); 6.1–6.4 done)
 
 **Phase 1 — MVP:** All 6 items complete (Strategy Engine Domain + Api, Cloud SQL schema/migrations, React workbench, Terraform base, CI/CD pipeline, OMS/Risk/Pricing scaffolds). .NET 11.0 build clean, 56/56 tests passing across all projects.
 
-**Phases 2-4:** All complete and merged.
+**Phases 2-5:** All complete and merged.
 
 | # | Item | Status |
 | - | - | - |
@@ -12,6 +12,7 @@
 | 8 | Phase 3 — Third-party GA: Apigee production tier, FIX connectivity, full strategy catalog (VWAP, Iceberg, LastLook), canary strategy promotion | **Done** |
 | 9 | Phase 4 — Scale: multi-region active/active evaluation, corporate hedging programs, expanded partner tiering | **Done** |
 | 10 | Phase 5 — Risk & pricing completeness (5.1–5.5) + Apigee partner-tier reconciliation | **Done** |
+| 11 | Phase 6 — TCA / analytics: `Analytics` bounded context **done** (#150, Phase 6.1); workbench TCA tab **done** (#151, Phase 6.2); Pub/Sub → BigQuery streaming **done** (#152, Phase 6.3); Looker Studio TCA + strategy-performance dashboards **done** (#153, Phase 6.4) | **Done** |
 
 ---
 
@@ -80,6 +81,75 @@
 
 ## ✅ Done — Phase 4.3 Apigee reconciliation (PR #148)
 - `apigee/.../RateLimit.xml` + `SetPartnerTier.js` brought onto `main` (Bronze/Silver/Gold quotas aligned with OMS `ClientType`)
+
+---
+
+## ✅ Done — Phase 6.1 TCA / Analytics bounded context
+- `src/Analytics/Analytics.Domain/TcaRecord.cs`: `TcaRecord` (slippage, slippage-bps, implementation shortfall, shortfall-bps) + `TcaSummary` + `ITcaRepository`
+- `src/Analytics/Analytics.Application/`: `ITcaService`/`TcaService` (record + per-client/instrument summaries) + DI
+- `src/Analytics/Analytics.Infrastructure/`: `InMemoryTcaRepository` + DI
+- `src/Analytics/Analytics.Api/`: `POST /api/analytics/tca`, `GET /api/analytics/tca/client/{clientId}`, `GET .../client/{clientId}/summary`, `GET .../instrument/{instrumentId}/summary`
+- `tests/Analytics.Domain.Tests/TcaTests.cs`: 3 domain/service tests
+- `tests/BEX.Integration.Tests/TcaFlowTests.cs` + `InMemoryTcaRepository`: 3 integration tests (recording, aggregation, client filtering)
+- Solution registered in `BEX.slnx`; full build clean; 107/107 tests passing across all six test projects
+- PR #150 merged: `feat(analytics): TCA bounded context with recording, summaries and API (Phase 6.1)`
+
+## ✅ Done — Phase 6.2 Workbench TCA tab
+- `ui/workbench/src/components/TcaMetrics.tsx`: per-client TCA monitor — records table (time, trade, instrument, arrival/exec, slippage bps, shortfall, commission) with instrument filter, summary block (avg slippage bps, totals, trade count), and a "Record fill" push form (mirrors the Blotter form + RiskBreaches table pattern)
+- `ui/workbench/src/api.ts`: `recordTca` / `getTcaByClient` / `getTcaSummaryByClient` / `getTcaSummaryByInstrument` against the Analytics.Api endpoints
+- `ui/workbench/src/types.ts`: `TcaRecord` / `TcaSummary` / `RecordTcaRequest` wire types mirroring the Analytics domain records
+- `ui/workbench/src/App.tsx`: TCA tab added to the nav
+- `ui/workbench/vite.config.ts`: `/api/analytics` proxied to the Analytics.Api on `:5001` (more specific than the `:5000` StrategyEngine proxy)
+- `ui/workbench/src/styles.css`: `.summary` block styling
+- PR #151 merged: `feat(workbench): TCA monitor tab wired to Analytics.Api (Phase 6.2)`
+
+## ✅ Done — Phase 6.3 Pub/Sub → BigQuery streaming
+- `infra/analytics-streaming.tf` (new): Pub/Sub topic `bex-trade-events` + managed streaming subscription + managed BigQuery destination into the `bex_analytics` dataset + dedicated `bex-analytics` service account with a topic-scoped `roles/pubsub.publisher` grant; outputs for `trade_events_topic` / `analytics_dataset`
+- `src/OMS/OMS.Domain/TradeEvent.cs` (new): the Pub/Sub wire contract (JSON property names are the BigQuery ingest shape), with `TradeEvent.From(ExecutionReport)` mapping (price = avg→last, qty = cum→open, status/side as enum strings)
+- `src/OMS/OMS.Domain/ITradeEventPublisher.cs` (new): GCP-free publish port; production swaps the double for the Pub/Sub publisher once item #13's workload-identity pipeline lands
+- `src/OMS/OMS.Infrastructure/Publishers/InMemoryTradeEventPublisher.cs` (new): captures published events for callers + tests
+- `src/OMS/OMS.Application/OrderService.cs`: optional `ITradeEventPublisher?` dependency (pre-6.3 constructor shape still compiles); emits a TradeEvent after each execution-report persist (submit / cancel / replace)
+- `src/OMS/OMS.Infrastructure/DependencyInjection.cs`: registered `ITradeEventPublisher` → in-memory publisher
+- `tests/BEX.Integration.Tests/AnalyticsStreamingTests.cs` (new): Terraform invariants against `infra/analytics-streaming.tf` + producer tests (OrderService emits per lifecycle transition; TradeEvent.From mapping)
+- PR #152 merged: `feat(oms,infra): Pub/Sub → BigQuery streaming analytics backbone (Phase 6.3)`
+
+## ✅ Done — Phase 6.4 Looker Studio TCA + strategy-performance dashboards
+- `src/Analytics/Analytics.Domain/TcaEvent.cs` (new): TCA event Pub/Sub wire contract (`TcaEvent.From(TcaRecord)` carries slippage-bps / implementation-shortfall pre-computed so the BigQuery dashboards only aggregate)
+- `src/Analytics/Analytics.Domain/ITcaEventPublisher.cs` (new): GCP-free TCA publish port, mirroring the OMS `ITradeEventPublisher`
+- `src/Analytics/Analytics.Infrastructure/Publishers/InMemoryTcaEventPublisher.cs` (new): in-memory double; registered in `Analytics.Infrastructure/DependencyInjection.cs`
+- `src/Analytics/Analytics.Application/TcaService.cs`: optional `ITcaEventPublisher?` dependency (the single-arg shape used by `TcaFlowTests` still compiles); streams a `TcaEvent` on every recorded fill
+- `infra/looker-dashboards.tf` (new): `bex-tca-events` Pub/Sub topic + the topic-scoped `roles/pubsub.publisher` grant on the `bex-analytics` service account + a dataset-scoped `roles/bigquery.dataViewer` grant on `bex_analytics` so the Looker Studio connection can read the streamed events; `tca_events_topic` output. (The managed BigQuery streaming destination is created in the console, and the Looker Studio dashboards themselves are wired up against the committed SQL — the pinned Terraform provider exposes no Looker Studio / `google_bigquery_subscription` resources.)
+- `dashboards/` (new): version-controlled dashboard query model — `README.md` (data path + wiring) and the BigQuery queries `tca_by_client.sql`, `tca_by_instrument.sql`, `tca_daily_trend.sql`, `strategy_performance_by_client.sql`, all reading `bex_analytics`
+- `tests/BEX.Integration.Tests/TcaDashboardTests.cs` (new): producer tests (TcaService streams per fill; optional-publisher shape; `TcaEvent.From` mapping) + Terraform invariants against `infra/looker-dashboards.tf` + the `dashboards/` SQL/README assertions
+- `dotnet build` clean (0 warnings / 0 errors); `dotnet test` 121/121 passing
+- PR #153 merged: `feat(analytics,infra): TCA event streaming + Looker Studio dashboard query model (Phase 6.4)`
+
+### Remaining for Phase 6
+- [x] Looker Studio TCA + strategy-performance dashboards (read `bex_analytics`) — query model + data access committed (#153); point the Looker Studio dashboards at `dashboards/*.sql` (GCP console)
+- [x] Live BigQuery/Pub/Sub streaming backbone (done in Phase 6.3 — topic/subscription/destination; GCP Pub/Sub SDK producer lands with item #13's workload-identity pipeline)
+- [x] Workbench tab for TCA (done in Phase 6.2, #151)
+
+---
+
+## ✅ Done — Phase 7 Compliance / Surveillance
+
+### BEX.Compliance bounded context
+- `src/Compliance/Compliance.Domain/SurveillanceAlert.cs`: `SurveillanceAlert` record (alertId, orderId, clientId, instrumentId, ruleId, checkType, severity, reason, limitValue, actualValue, DetectedAtUtc, DetectedAt fallback, IsAcknowledged) + `SurveillanceSeverity` enum (Warning | Critical)
+- `src/Compliance/Compliance.Domain/ISurveillanceRepository.cs`: `ISurveillanceRepository` interface
+- `src/Compliance/Compliance.Application/ISurveillanceService.cs`: `RecordAlertAsync`, `GetAlertsByClientAsync`, `GetAlertsBySeverityAsync`, `GetAlertsByCheckTypeAsync`, `GetUnacknowledgedAlertsAsync`, `AcknowledgeAlertAsync`
+- `src/Compliance/Compliance.Application/SurveillanceService.cs`: in-memory-backed service implementation
+- `src/Compliance/Compliance.Infrastructure/InMemorySurveillanceRepository.cs`: in-memory repository double
+- `src/Compliance/Compliance.Infrastructure/DependencyInjection.cs`: registered `ISurveillanceRepository` → `InMemorySurveillanceRepository`
+- `src/Compliance/Compliance.Application/DependencyInjection.cs`: registered `ISurveillanceService` → `SurveillanceService`
+- `src/Compliance/Compliance.Api/Program.cs`: minimal API host
+- `src/Compliance/Compliance.Api/ComplianceEndpoints.cs`: `POST /api/compliance/alerts`, `GET /api/compliance/alerts/client/{clientId}`, `GET .../severity/{severity}`, `GET .../checktype/{checkType}`, `GET .../unacknowledged`, `POST .../{alertId}/acknowledge`
+
+### Workbench Compliance tab
+- `ui/workbench/src/components/Compliance.tsx`: unacknowledged-surveillance-alert table (time, severity, client, instrument, rule, check, reason, Ack action) + push form to record a new alert
+- `ui/workbench/src/App.tsx`: `compliance` added to `Tab` type, nav button, tab rendering
+- `ui/workbench/src/api.ts`: `recordAlert`, `getUnacknowledgedAlerts`, `getAlertsByClient`, `getAlertsBySeverity`, `getAlertsByCheckType`, `acknowledgeAlert`
+- `ui/workbench/src/types.ts`: `SurveillanceAlert` / `RecordAlertRequest` wire types mirroring the Compliance domain records
+- `ui/workbench/src/styles.css`: `.critical` row highlight
 
 ---
 - `.vscode/settings.json` should NOT be committed — already gitignored/excluded
