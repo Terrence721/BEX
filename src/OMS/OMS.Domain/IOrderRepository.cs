@@ -40,3 +40,29 @@ public interface IOrderRepository
     /// </summary>
     bool Remove(string orderId);
 }
+
+/// <summary>
+/// Repository for client operations.
+/// </summary>
+public interface IClientRepository
+{
+    /// <summary>
+    /// Gets a client by its ID.
+    /// </summary>
+    Client? GetById(string clientId);
+
+    /// <summary>
+    /// Adds a new client.
+    /// </summary>
+    void Add(Client client);
+
+    /// <summary>
+    /// Updates an existing client.
+    /// </summary>
+    void Update(Client client);
+
+    /// <summary>
+    /// Gets all clients of a given type.
+    /// </summary>
+    IEnumerable<Client> GetByType(ClientType type);
+}

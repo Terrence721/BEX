@@ -26,7 +26,7 @@ builder.Services.AddSingleton<IMarketDataReactive>(sp => sp.GetRequiredService<I
 // StrategyAssignments table (Phase 1, item 3).
 builder.Services.AddSingleton<IStrategyAssignmentRepository>(_ =>
     new InMemoryStrategyAssignmentRepository(
-        new StrategyAssignment("client-1", "Spot", "mm-1", "1.0", DateTimeOffset.UnixEpoch),
+        new StrategyAssignment("client-1", "Spot", "mm-1", "1.0", DateTimeOffset.UnixEpoch, "mm-canary", "1.1", 10),
         new StrategyAssignment("client-1", "Futures", "twap-1", "1.0", DateTimeOffset.UnixEpoch)));
 
 // Capability-split strategy registries, keyed by StrategyId. The outer factory resolves the
@@ -38,6 +38,7 @@ builder.Services.AddSingleton<IReadOnlyDictionary<string, Func<IQuotingStrategy>
     return new Dictionary<string, Func<IQuotingStrategy>>
     {
         ["mm-1"] = () => new MarketMakingStrategy("mm-1", "1.0", spread: 0.0004m, priceProvider),
+        ["mm-canary"] = () => new MarketMakingStrategy("mm-1", "1.1", spread: 0.0002m, priceProvider),
     };
 });
 

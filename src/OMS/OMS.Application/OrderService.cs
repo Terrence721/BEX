@@ -9,12 +9,20 @@ public sealed class OrderService : IOrderService
 {
     private readonly IOrderRepository _orderRepository;
     private readonly IExecutionReportRepository _executionReportRepository;
+    private readonly ITradeEventPublisher? _tradeEventPublisher;
 
-    public OrderService(IOrderRepository orderRepository, IExecutionReportRepository executionReportRepository)
+    public OrderService(
+        IOrderRepository orderRepository,
+        IExecutionReportRepository executionReportRepository,
+        ITradeEventPublisher? tradeEventPublisher = null)
     {
         _orderRepository = orderRepository;
         _executionReportRepository = executionReportRepository;
+        _tradeEventPublisher = tradeEventPublisher;
     }
+
+    private void Publish(ExecutionReport report) =>
+        _tradeEventPublisher?.Publish(TradeEvent.From(report));
 
     public Task<ExecutionReport> SubmitOrderAsync(Order order, CancellationToken cancellationToken = default)
     {
@@ -40,6 +48,7 @@ public sealed class OrderService : IOrderService
             DateTimeOffset.UtcNow);
 
         _executionReportRepository.Add(report);
+        Publish(report);
         return Task.FromResult(report);
     }
 
@@ -77,6 +86,7 @@ public sealed class OrderService : IOrderService
             DateTimeOffset.UtcNow);
 
         _executionReportRepository.Add(report);
+        Publish(report);
         return Task.FromResult(report);
     }
 
@@ -123,6 +133,7 @@ public sealed class OrderService : IOrderService
             DateTimeOffset.UtcNow);
 
         _executionReportRepository.Add(report);
+        Publish(report);
         return Task.FromResult(report);
     }
 

@@ -14,9 +14,9 @@ public sealed class QuotingStrategyFactory : IQuotingStrategyFactory
     public IQuotingStrategy ResolveQuotingStrategy(string clientId, string instrumentClass)
     {
         var assignment = _assignments.GetAssignment(clientId, instrumentClass);
-        if (!_registry.TryGetValue(assignment.StrategyId, out var factory))
-            throw new InvalidOperationException($"No quoting strategy registered for StrategyId '{assignment.StrategyId}'.");
-
+        var (strategyId, _) = ExecutionStrategyFactory.Pick(assignment, clientId);
+        if (!_registry.TryGetValue(strategyId, out var factory))
+            throw new InvalidOperationException($"No quoting strategy registered for StrategyId '{strategyId}'.");
         return factory();
     }
 }
