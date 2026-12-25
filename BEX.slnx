@@ -3,10 +3,58 @@
   <Folder Name="/src/StrategyEngine/">
     <Project Path="src/StrategyEngine/StrategyEngine.Api/StrategyEngine.Api.csproj" />
     <Project Path="src/StrategyEngine/StrategyEngine.Domain/StrategyEngine.Domain.csproj" />
+    <Project Path="src/StrategyEngine/StrategyEngine.Application/StrategyEngine.Application.csproj" />
     <Project Path="src/StrategyEngine/StrategyEngine.Infrastructure/StrategyEngine.Infrastructure.csproj" />
     <Project Path="src/StrategyEngine/StrategyEngine.Migrations/StrategyEngine.Migrations.csproj" />
   </Folder>
+  <Folder Name="/src/OMS/">
+    <Project Path="src/OMS/OMS.Api/OMS.Api.csproj" />
+    <Project Path="src/OMS/OMS.Domain/OMS.Domain.csproj" />
+    <Project Path="src/OMS/OMS.Application/OMS.Application.csproj" />
+    <Project Path="src/OMS/OMS.Infrastructure/OMS.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Risk/">
+    <Project Path="src/Risk/Risk.Api/Risk.Api.csproj" />
+    <Project Path="src/Risk/Risk.Domain/Risk.Domain.csproj" />
+    <Project Path="src/Risk/Risk.Application/Risk.Application.csproj" />
+    <Project Path="src/Risk/Risk.Infrastructure/Risk.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Compliance/">
+    <Project Path="src/Compliance/Compliance.Api/Compliance.Api.csproj" />
+    <Project Path="src/Compliance/Compliance.Application/Compliance.Application.csproj" />
+    <Project Path="src/Compliance/Compliance.Infrastructure/Compliance.Infrastructure.csproj" />
+    <Project Path="src/Compliance/Compliance.Domain/Compliance.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/Settlement/">
+    <Project Path="src/Settlement/Settlement.Api/Settlement.Api.csproj" />
+    <Project Path="src/Settlement/Settlement.Application/Settlement.Application.csproj" />
+    <Project Path="src/Settlement/Settlement.Infrastructure/Settlement.Infrastructure.csproj" />
+    <Project Path="src/Settlement/Settlement.Domain/Settlement.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/Pricing/">
+    <Project Path="src/Pricing/Pricing.Api/Pricing.Api.csproj" />
+    <Project Path="src/Pricing/Pricing.Domain/Pricing.Domain.csproj" />
+    <Project Path="src/Pricing/Pricing.Application/Pricing.Application.csproj" />
+    <Project Path="src/Pricing/Pricing.Infrastructure/Pricing.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/ReferenceData/">
+    <Project Path="src/ReferenceData/ReferenceData.Api/ReferenceData.Api.csproj" />
+    <Project Path="src/ReferenceData/ReferenceData.Application/ReferenceData.Application.csproj" />
+    <Project Path="src/ReferenceData/ReferenceData.Infrastructure/ReferenceData.Infrastructure.csproj" />
+    <Project Path="src/ReferenceData/ReferenceData.Domain/ReferenceData.Domain.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/StrategyEngine.Domain.Tests/StrategyEngine.Domain.Tests.csproj" />
+    <Project Path="tests/OMS.Domain.Tests/OMS.Domain.Tests.csproj" />
+    <Project Path="tests/Risk.Domain.Tests/Risk.Domain.Tests.csproj" />
+    <Project Path="tests/Pricing.Domain.Tests/Pricing.Domain.Tests.csproj" />
+    <Project Path="tests/Compliance.Domain.Tests/Compliance.Domain.Tests.csproj" />
+    <Project Path="tests/Settlement.Domain.Tests/Settlement.Domain.Tests.csproj" />
+    <Project Path="tests/ReferenceData.Domain.Tests/ReferenceData.Domain.Tests.csproj" />
+    <Project Path="tests/BEX.Integration.Tests/BEX.Integration.Tests.csproj" />
+    <Project Path="src/Analytics/Analytics.Domain/Analytics.Domain.csproj" />
+    <Project Path="src/Analytics/Analytics.Application/Analytics.Application.csproj" />
+    <Project Path="src/Analytics/Analytics.Infrastructure/Analytics.Infrastructure.csproj" />
+    <Project Path="src/Analytics/Analytics.Api/Analytics.Api.csproj" />
   </Folder>
 </Solution>

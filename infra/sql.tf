@@ -41,6 +41,7 @@ resource "google_sql_database" "bex" {
 
 # App / migration user. Password set once from a local (git-ignored) tfvars;
 # item #13 moves it to Secret Manager. host "%" = reachable from any VPC host.
+
 resource "google_sql_user" "bex_app" {
   name     = var.sql_user
   instance = google_sql_database_instance.bex.name
