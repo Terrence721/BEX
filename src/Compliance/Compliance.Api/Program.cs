@@ -4,6 +4,8 @@ using BEX.Compliance.Application;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+
 // Enums travel as strings ("Warning"/"Critical") on the wire, not numbers — System.Text.Json's
 // default would bind/serialize them as 0/1, which is not the API surface partners or the
 // internal workbench would program against.
@@ -12,6 +14,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =
 
 // OpenAPI document at /openapi/v1.json (from the Microsoft.AspNetCore.OpenApi package).
 builder.Services.AddOpenApi();
+builder.Services.AddSwaggerGen();
 
 // Application layer (delegates to Infrastructure for the surveillance alert store)
 builder.Services.AddComplianceApplication(builder.Configuration);
@@ -35,6 +38,9 @@ app.Use(async (context, next) =>
 });
 
 app.MapOpenApi();
+app.MapSwagger();
 app.MapComplianceEndpoints();
+
+app.MapDefaultEndpoints();
 
 app.Run();

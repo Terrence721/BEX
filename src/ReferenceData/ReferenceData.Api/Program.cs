@@ -4,12 +4,15 @@ using BEX.ReferenceData.Application;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+
 // Enums travel as strings ("FxSpot"/"MoneyMarket") on the wire, not numbers.
 builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // OpenAPI document at /openapi/v1.json (from the Microsoft.AspNetCore.OpenApi package).
 builder.Services.AddOpenApi();
+builder.Services.AddSwaggerGen();
 
 // Application layer (delegates to Infrastructure for the reference data store)
 builder.Services.AddReferenceDataApplication(builder.Configuration);
@@ -33,6 +36,9 @@ app.Use(async (context, next) =>
 });
 
 app.MapOpenApi();
+app.MapSwagger();
 app.MapReferenceDataEndpoints();
+
+app.MapDefaultEndpoints();
 
 app.Run();

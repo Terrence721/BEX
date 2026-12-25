@@ -7,7 +7,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="MediatR" Version="12.4.1" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
+    <!-- 11.0.x is the line built against Microsoft.OpenApi 3.11, which Microsoft.AspNetCore.OpenApi 11.0.1 requires. -->
+    <PackageReference Include="Swashbuckle.AspNetCore" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>
@@ -15,4 +18,7 @@
     <ProjectReference Include="..\ReferenceData.Application\ReferenceData.Application.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\..\BEX.ServiceDefaults\BEX.ServiceDefaults.csproj" />
+  </ItemGroup>
 </Project>

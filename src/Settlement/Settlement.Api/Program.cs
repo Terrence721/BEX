@@ -4,12 +4,15 @@ using BEX.Settlement.Application;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+
 // Enums travel as strings ("Pending"/"Cls") on the wire, not numbers.
 builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 // OpenAPI document at /openapi/v1.json (from the Microsoft.AspNetCore.OpenApi package).
 builder.Services.AddOpenApi();
+builder.Services.AddSwaggerGen();
 
 // Application layer (delegates to Infrastructure for the settlement instruction store)
 builder.Services.AddSettlementApplication(builder.Configuration);
@@ -33,6 +36,9 @@ app.Use(async (context, next) =>
 });
 
 app.MapOpenApi();
+app.MapSwagger();
 app.MapSettlementEndpoints();
+
+app.MapDefaultEndpoints();
 
 app.Run();

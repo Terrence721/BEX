@@ -5,6 +5,8 @@ using Microsoft.Extensions.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.AddServiceDefaults();
+
 // Enums travel as strings (for example, the pricing-model values) on the wire, not numbers —
 // System.Text.Json's default would bind/serialize them as 0/1, which is not the API surface
 // partners or the internal workbench would program against.
@@ -13,6 +15,11 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =
 
 // Application layer (delegates to Infrastructure for Cloud SQL repositories)
 builder.Services.AddPricingApplication(builder.Configuration);
+
+// OpenAPI document at /openapi/v1.json (from the Microsoft.AspNetCore.OpenApi package).
+builder.Services.AddOpenApi();
+// Swagger UI
+builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
 
@@ -33,5 +40,10 @@ app.Use(async (context, next) =>
 });
 
 app.MapPricingEndpoints();
+
+app.MapOpenApi();
+app.MapSwagger();
+
+app.MapDefaultEndpoints();
 
 app.Run();
