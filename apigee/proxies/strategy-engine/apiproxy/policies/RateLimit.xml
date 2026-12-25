@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Quota async="false" continueOnError="false" enabled="true" name="RateLimit" type="rollingwindow">
+  <DisplayName>Partner Rate Limit</DisplayName>
+  <Allow count="5000" countRef="request.header.X-Rate-Limit"/>
+  <Interval>1</Interval>
+  <TimeUnit>minute</TimeUnit>
+  <Identifier ref="request.header.X-Client-Id"/>
+  <Distributed>true</Distributed>
+  <Synchronous>false</Synchronous>
+  <OverrideCategories>
+    <Category name="bronze"/>
+    <Category name="silver"/>
+    <Category name="gold"/>
+  </OverrideCategories>
+</Quota>

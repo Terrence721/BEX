@@ -1,3 +1,4 @@
+using BEX.OMS.Application;
 using BEX.OMS.Domain;
 using BEX.OMS.Infrastructure;
 using Microsoft.Extensions.Configuration;
@@ -19,9 +20,14 @@ public static class DependencyInjection
         // Infrastructure (repositories, external services)
         services.AddOmsInfrastructure(configuration);
 
+        // FIX connectivity (Phase 3 Third-party GA)
+        services.AddScoped<IFixApplicationService, FixApplicationService>();
+        services.AddScoped<IFixMessageRepository, FixMessageRepository>();
+
         // Application use cases / handlers
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IExecutionReportService, ExecutionReportService>();
+        services.AddScoped<IClientService, ClientService>();
 
         return services;
     }
