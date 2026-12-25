@@ -1,0 +1,51 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: canary-validation
+  labels:
+    app: strategy-engine-api
+    component: validation
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app: canary-validation
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: canary-validator
+      containers:
+      - name: validator
+        image: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+        command:
+        - /bin/sh
+        - -c
+        - |
+          set -euo pipefail
+          echo "Starting canary validation..."
+          echo "Error rate threshold: ${ERROR_RATE_THRESHOLD}%"
+          echo "Risk limit threshold: ${RISK_LIMIT_THRESHOLD}%"
+          echo "Canary duration: ${CANARY_DURATION_MINUTES} minutes"
+
+          # Wait for canary to receive traffic
+          sleep 60
+
+          # Query metrics from Cloud Monitoring / Prometheus
+          # This is a placeholder — replace with actual metric queries
+          # Example PromQL:
+          # error_rate = sum(rate(http_requests_total{job="strategy-engine-api",version="canary",status=~"5.."}[5m])) / sum(rate(http_requests_total{job="strategy-engine-api",version="canary"}[5m])) * 100
+          # risk_breach = sum(rate(risk_limit_breach_total{version="canary"}[5m]))
+
+          # For now, simulate validation (always passes in this template)
+          # In production, query actual metrics and exit 1 on breach
+
+          echo "Canary validation checks passed (placeholder — implement real metric queries)"
+          echo "Duration: ${CANARY_DURATION_MINUTES}m completed"
+        env:
+        - name: ERROR_RATE_THRESHOLD
+          value: "1"
+        - name: RISK_LIMIT_THRESHOLD
+          value: "0"
+        - name: CANARY_DURATION_MINUTES
+          value: "10"
