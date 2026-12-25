@@ -107,6 +107,7 @@ td {
   text-align: left;
   padding: 0.25rem 0.4rem;
   border-bottom: 1px solid #2d333b;
+  /* cspell:ignore nums */
   font-variant-numeric: tabular-nums;
 }
 
@@ -118,7 +119,18 @@ tr.latest td {
   color: var(--bad);
 }
 
+tr.critical td {
+  background: rgba(248, 81, 73, 0.12);
+}
+
 h3 {
   font-size: 0.95rem;
   margin: 0.75rem 0 0.25rem;
+}
+
+.summary {
+  margin-top: 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid #2d333b;
+  border-radius: 6px;
 }

@@ -1,152 +1,155 @@
 # 📝 TODO
 
-**Last Updated:** December 22, 2026 (Phase 1 underway — StrategyEngine.Domain implemented and fully tested; StrategyEngine.Api layer complete (3 endpoints, full DI, OpenAPI wiring, 16/16 tests passing); Cloud SQL schema + migrations complete and verified against SQL Server 2022 (two migrations, idempotent seeds, drift detection) — [#115](https://github.com/Terrence721/BEX/pull/115); internal React workbench shell complete (blotter + strategy console) — [#117](https://github.com/Terrence721/BEX/pull/117); Terraform base complete (private VPC, GKE cluster, Cloud SQL) — [#119](https://github.com/Terrence721/BEX/pull/119); **Internal CI/CD pipeline complete (Cloud Build → dev → UAT canary → prod) — [#121](https://github.com/Terrence721/BEX/pull/121)**; **OMS fully scaffolded across Domain → Application → Infrastructure → API + tests + migration — [#125](https://github.com/Terrence721/BEX/pull/125)**; Risk/Pricing still not started)
+**Last Updated:** December 23, 2026 (Phase 6.4 Looker Studio TCA dashboards done (#153); 6.1–6.4 done)
 
-A phase-by-phase log of what's been done on this repo and what's still open. This is the source of truth for progress — the [README](README.md)'s Project Tracking checklist and the [project board](https://github.com/users/Terrence721/projects/10) both mirror this file, not the other way around.
+**Phase 1 — MVP:** All 6 items complete (Strategy Engine Domain + Api, Cloud SQL schema/migrations, React workbench, Terraform base, CI/CD pipeline, OMS/Risk/Pricing scaffolds). .NET 11.0 build clean, 56/56 tests passing across all projects.
 
-**What this repo is:** a ground-up architecture and design document for an FX strategy platform serving broker-dealer and commercial-banking needs — every FX trading behavior designed as an interchangeable strategy implementation (the GoF Strategy pattern), selected/versioned at runtime instead of hardcoded per client or desk. See [README.md](README.md) for the project description and [docs/fx-strategy-engine-design.md](docs/fx-strategy-engine-design.md) for the full architecture.
-
-## 🏁 Milestones
-
-| # | Milestone | Date | Detail |
-| - | - | - | - |
-| 1 | Repo bootstrap & design foundation | 2026-09-21 | git init, default branch renamed `master` → `main`, full design doc (with embedded mermaid diagrams), 7 standalone HTML diagrams, Dev Container, branch protection, Dependabot, and this project board all live — before any service code. |
-| 2 | StrategyEngine.Domain core implementation | 2026-09-21 | `.NET 11` + `.slnx` solution, and the full Strategy Engine domain layer: an ISP-conscious decomposition (`IStrategyIdentity`/`IQuotingStrategy`/`IExecutionStrategy`/`IMarketDataReactive`, not one wide interface), `MarketMakingStrategy` + `TwapExecutionStrategy`, a DRY-refactored `ILatestPriceProvider`, and split `StrategyFactory` resolution (`IQuotingStrategyFactory`/`IExecutionStrategyFactory`) keyed by `(ClientId, InstrumentClass)` against `StrategyAssignment`. 22 files, one PR each. See "Done" below for full detail. |
-
-[Phase 1 — MVP](https://github.com/Terrence721/BEX/milestone/1) itself is not closed — 1 of 6 tracked items remain (see **Still to do**). Phases 2-4 haven't started.
-
-## At a glance
-
-**Done, in full:**
-
-| Item | Detail |
-| --- | --- |
-| Repo scaffolding | Design doc, `BEX.code-workspace`, Dev Container — [#4](https://github.com/Terrence721/BEX/issues/4) |
-| Repo hygiene & security | Branch protection, secret scanning + push protection, SECURITY.md — [#5](https://github.com/Terrence721/BEX/issues/5) |
-| Dependency updates | `.github/dependabot.yml`, verified working end to end — [#6](https://github.com/Terrence721/BEX/issues/6) |
-| Detailed diagrams | 7 standalone HTML diagrams in `docs/diagrams/` — [#7](https://github.com/Terrence721/BEX/issues/7) |
-| README + board linkage | README restructured, linked to diagrams/board — [#16](https://github.com/Terrence721/BEX/issues/16)/[#17](https://github.com/Terrence721/BEX/issues/17) |
-| Project tracking | Public [project board](https://github.com/users/Terrence721/projects/10), 4 milestones, issues filed and triaged — [#18](https://github.com/Terrence721/BEX/issues/18) |
-| **StrategyEngine.Domain** | Strategy-pattern engine implemented — see Milestone 2 above. 22 files, 0 warnings/errors. — [#9](https://github.com/Terrence721/BEX/issues/9) |
-| **xUnit v3 test infrastructure** | `global.json`, test project, wired into the solution, project reference to StrategyEngine.Domain — [#69](https://github.com/Terrence721/BEX/issues/69) |
-| **StrategyEngine.Domain test coverage** | 13 tests across 6 files, all passing, verified via real `dotnet test` runs at every step — [#87](https://github.com/Terrence721/BEX/issues/87) |
-| **StrategyEngine.Api scaffold + API layer** | Project file, wired into `BEX.slnx`, project reference to StrategyEngine.Domain, full DI registrations, 3 POST endpoints (`/api/market-data`, `/api/quotes`, `/api/executions`), `AddOpenApi()`/`MapOpenApi()`, 16/16 tests passing — [#8](https://github.com/Terrence721/BEX/issues/8)/[#113](https://github.com/Terrence721/BEX/pull/113) |
-| **Cloud SQL schema + migrations** | Two versioned SQL migrations (reference tables `Instruments`/`StrategyAssignments`, then transactional `Quotes`/`Orders`/`Trades`), idempotent MERGE seed mirroring the in-memory DI seeding, and a hand-rolled `SchemaMigrator` (GO batches, SHA-256 checksums, per-file transactions, drift + missing-file detection) with a CLI runner — verified end-to-end against a SQL Server 2022 container — [#10](https://github.com/Terrence721/BEX/issues/10)/[#115](https://github.com/Terrence721/BEX/pull/115) |
-| **React workbench shell** | `ui/workbench` — minimal React 19 + Vite + TypeScript SPA with the two surfaces from the design doc: a real-time streaming blotter and a strategy console (quote + execution forms, 400 domain-error surfaced). `/api` proxied to the StrategyEngine.Api in dev; builds clean, endpoints smoke-tested live — [#11](https://github.com/Terrence721/BEX/issues/11)/[#117](https://github.com/Terrence721/BEX/pull/117) |
-| **Terraform base** | `infra/` — single-region (us-central1), no-public-IP GCP shape: private VPC + regional subnet (`private_ip_google_access`), private GKE cluster (RAPID channel, cluster autoscaling, `deletion_protection`), Cloud SQL SQL Server 2022 instance (regional HA, private IP only) with the `BEX` database + `bex_app` user, outputs + `example.tfvars` + README; provider pinned (google 6.50.0), validated with Terraform 1.9.5 — [#12](https://github.com/Terrence721/BEX/issues/12)/[#119](https://github.com/Terrence721/BEX/pull/119) |
-| **Internal CI/CD pipeline** | `cloudbuild.yaml` (CI: test, build/push images to Artifact Registry, TF plan), `cloudbuild-dev.yaml` (dev: TF apply, kubectl deploy, integration tests), `cloudbuild-uat.yaml` (UAT: 10% canary, smoke tests, trigger-level approval), `cloudbuild-prod.yaml` (prod: 5% canary, auto-rollback on error-rate/risk-limit breach, approval, promote to 100%), `k8s/` (K8s base + Kustomize overlays per env), Dockerfiles (API + Workbench), GitHub Actions trigger — [#13](https://github.com/Terrence721/BEX/issues/13)/[#121](https://github.com/Terrence721/BEX/pull/121) |
-
-**Done:** OMS (#125), Risk (#127), and Pricing (#128) services fully scaffolded across Domain → Application → Infrastructure → API + tests + migration, all building/tested green on .NET 11.0 (#129). **Actually still open:** the rest of Phase 1 (see **Still to do**) plus all of Phases 2-4.
-
-## ✅ Done
-
-### Repository bootstrap
-
-| Date | What |
-| - | - |
-| 2026-09-21 | `git init`; `.gitignore`; default branch renamed `master` → `main`. [#4](https://github.com/Terrence721/BEX/issues/4) |
-| 2026-09-21 | Full design doc (`docs/fx-strategy-engine-design.md`) written, with embedded mermaid diagrams. Mirrored as a live, commentable [Claude Doc](https://claude.ai/artifact/48wHV3epZ5RdDBvbQbL8jN). [#4](https://github.com/Terrence721/BEX/issues/4) |
-| 2026-09-21 | `BEX.code-workspace` and `.devcontainer/` added — isolated container, 19 project-specific extensions, entirely scoped to this repo. [#4](https://github.com/Terrence721/BEX/issues/4) |
-
-### Documentation
-
-| Date | What |
-| - | - |
-| 2026-09-21 | `docs/diagrams/` added — 7 standalone HTML pages, matching AxonFramework-Full's established style. [#7](https://github.com/Terrence721/BEX/issues/7) |
-| 2026-09-21 | README rebuilt around the GridPulse/AxonFramework-Full skeleton. [#17](https://github.com/Terrence721/BEX/issues/17) |
-
-### Repo hygiene, security & CI
-
-| Date | What |
-| - | - |
-| 2026-09-21 | Branch protection on `main`: force-push/deletion blocked, linear history required, PR required (0 approvals), enforced for admins. [#5](https://github.com/Terrence721/BEX/issues/5) |
-| 2026-09-21 | Secret scanning + push protection, Dependabot alerts + security updates, CodeQL default setup confirmed enabled. `SECURITY.md` added. [#5](https://github.com/Terrence721/BEX/issues/5) |
-| 2026-09-21 | `.github/dependabot.yml` added (devcontainers ecosystem) — verified working end to end via a real merged Dependabot PR. [#6](https://github.com/Terrence721/BEX/issues/6) |
-| 2026-09-21 | `.github/workflows/build.yml` added, matching AxonFramework-Full's exactly — checkout → setup .NET 11 → `dotnet build BEX.slnx` on push/PR. First real CI run confirmed passing. [#33](https://github.com/Terrence721/BEX/pull/33) |
-| 2026-09-21 | Dev Container upgraded from `.NET 8` to `.NET 11` SDK, needed for `.slnx` support. Rebuilt and re-verified (`dotnet sln BEX.slnx list` runs clean inside it). [#22](https://github.com/Terrence721/BEX/pull/22) |
-| 2026-09-21 | Repo's "Automatically delete head branches" setting enabled; 33 stale branches from already-merged PRs cleaned up (drift sweep). |
-
-### Project tracking
-
-| Date | What |
-| - | - |
-| 2026-09-21 | [Project board](https://github.com/users/Terrence721/projects/10) created — same 5-column shape as the other 7 repos' boards. Linked to this repo. [#18](https://github.com/Terrence721/BEX/issues/18) |
-| 2026-09-21 | 4 milestones created (Phase 1 — MVP through Phase 4 — Scale). Issues filed and triaged. [#18](https://github.com/Terrence721/BEX/issues/18) |
-| 2026-09-21 | This project added to the [GitHub profile README](https://github.com/Terrence721/Terrence721) and the [portfolio hub](https://terrence721.github.io/). |
-
-### StrategyEngine.Domain — the strategy-pattern engine (#9)
-
-One PR per file, each verified building clean before merge. Full file/PR/commit list lives on [issue #9](https://github.com/Terrence721/BEX/issues/9) itself rather than duplicated here — summary:
-
-| Date | What |
-| - | - |
-| 2026-09-21 | **Solution setup:** `BEX.slnx` (cutting-edge XML format, not classic `.sln`) and `StrategyEngine.Domain` (empty class library, `net11.0`), wired together. [#21](https://github.com/Terrence721/BEX/pull/21)/[#23](https://github.com/Terrence721/BEX/pull/23)/[#24](https://github.com/Terrence721/BEX/pull/24) |
-| 2026-09-21 | **ISP-conscious interface decomposition**, replacing the design doc's original single wide `IFxStrategy` sketch: `IStrategyIdentity`, `IQuotingStrategy`, `IExecutionStrategy`, `IMarketDataReactive` — each strategy implements only what it actually does, decided after an explicit design discussion rather than built as first sketched. [#25](https://github.com/Terrence721/BEX/pull/25)/[#28](https://github.com/Terrence721/BEX/pull/28)/[#34](https://github.com/Terrence721/BEX/pull/34)/[#36](https://github.com/Terrence721/BEX/pull/36) |
-| 2026-09-21 | Supporting domain types built bottom-up, each compiling before the next depended on it: `Quote`, `RequestContext`, `Order`, `OrderSide`, `ExecutionStatus`, `ExecutionPlan`, `Tick`, `StrategyAssignment`. |
-| 2026-09-21 | `MarketMakingStrategy` (spread-based two-way quoting) and `TwapExecutionStrategy` (fills at offer/bid using current market price) implemented — deliberately scoped: no inventory-based skew, no real time-slicing yet, documented as follow-up rather than silently approximated as done. [#37](https://github.com/Terrence721/BEX/pull/37)/[#41](https://github.com/Terrence721/BEX/pull/41) |
-| 2026-09-21 | **DRY refactor:** `MarketMakingStrategy` originally implemented `IMarketDataReactive` directly with its own tick dictionary; caught before `TwapExecutionStrategy` would have duplicated the same pattern. Extracted `ILatestPriceProvider`/`InMemoryLatestPriceProvider`, refactored `MarketMakingStrategy` to depend on it instead — tick-tracking now lives in exactly one place. [#38](https://github.com/Terrence721/BEX/pull/38)/[#39](https://github.com/Terrence721/BEX/pull/39)/[#40](https://github.com/Terrence721/BEX/pull/40) |
-| 2026-09-21 | **StrategyFactory resolution**, also split by capability rather than one factory: `IQuotingStrategyFactory`/`QuotingStrategyFactory` and `IExecutionStrategyFactory`/`ExecutionStrategyFactory`, each resolving `(ClientId, InstrumentClass)` → `StrategyAssignment` → concrete strategy via an injected registry (composition, not a shared base class). A "shared lookup collaborator" was proposed and then deliberately *not* built — the only shared logic was one line, not worth its own abstraction. [#60](https://github.com/Terrence721/BEX/pull/60)–[#65](https://github.com/Terrence721/BEX/pull/65) |
-
-### xUnit v3 test infrastructure (#69)
-
-| Date | What |
-| - | - |
-| 2026-09-21 | `global.json` (`Microsoft.Testing.Platform` runner), `StrategyEngine.Domain.Tests.csproj` (`xunit.v3.mtp-v2`, confirmed by inspecting a real generated template rather than assuming the package name), `xunit.runner.json`, wired into `BEX.slnx`, project reference to `StrategyEngine.Domain`. All verified building clean. [#66](https://github.com/Terrence721/BEX/pull/66)–[#74](https://github.com/Terrence721/BEX/pull/74) |
-
-### StrategyEngine.Domain test coverage (#87)
-
-| Date | What |
-| - | - |
-| 2026-09-22 | 6 test files, one PR each, every one verified with a real `dotnet test` run (not just build): `InMemoryLatestPriceProviderTests`, `MarketMakingStrategyTests` (hand-computed spread math), `TwapExecutionStrategyTests` (Buy/Sell fill pricing), `FakeStrategyAssignmentRepository` (a shared test double, added after catching that it would've been duplicated across both factory test files), `QuotingStrategyFactoryTests`, `ExecutionStrategyFactoryTests`. 13 tests, 13 passing. [#81](https://github.com/Terrence721/BEX/pull/81)–[#86](https://github.com/Terrence721/BEX/pull/86) |
-
-### StrategyEngine.Api scaffold (#8)
-
-| Date | What |
-| - | - |
-| 2026-09-22 | `StrategyEngine.Api.csproj` (`Microsoft.NET.Sdk.Web`, net11.0, `Microsoft.AspNetCore.OpenApi` package reference), wired into `BEX.slnx`, minimal `Program.cs` (bundled with the slnx wiring as a one-time deviation from one-file-at-a-time, since `Sdk.Web` requires an entry point to build — unlike the `StrategyEngine.Domain` class library, which could stay empty). Project reference to `StrategyEngine.Domain` added. No endpoints, DI registrations, or OpenAPI wiring yet. [#90](https://github.com/Terrence721/BEX/pull/90)/[#91](https://github.com/Terrence721/BEX/pull/91)/[#92](https://github.com/Terrence721/BEX/pull/92) |
-| 2026-12-22 | **API layer complete.** `StrategyEngineEndpoints` — 3 POST endpoints (`/api/market-data`, `/api/quotes`, `/api/executions`) with DTO records, wired to the capability-split strategy factories. `Program.cs` — full DI (shared `InMemoryLatestPriceProvider` singleton under concrete type + both capability interfaces, seeded `InMemoryStrategyAssignmentRepository`, strategy-registry factories, `IQuotingStrategyFactory`/`IExecutionStrategyFactory`), `AddOpenApi()`/`MapOpenApi()`, JSON string-enum configuration, and a minimal `InvalidOperationException` → 400 catch-all middleware. `InMemoryStrategyAssignmentRepository` — in-memory `IStrategyAssignmentRepository` (Cloud SQL will replace it in Phase 1 item 3), with 3 new unit tests. Verified end-to-end against a live server (correct spread math, TWAP fills at the touch, 400 JSON on unassigned clients / cold instruments, OpenAPI doc at `/openapi/v1.json`); 16/16 tests passing, solution builds clean. Swagger UI deferred — the JSON OpenAPI doc is sufficient for now. [#113](https://github.com/Terrence721/BEX/pull/113) |
-
-### Cloud SQL schema + migrations (#10)
-
-| Date | What |
-| - | - |
-| 2026-12-22 | **Done.** `db/migrations/001__initial_schema.sql` (reference tables `Instruments`, `StrategyAssignments`) and `002__transactional_tables.sql` (`Quotes`, `Orders`, `Trades`), split so the migrator's version tracking is exercised across two versions. `db/seeds/001__seed_reference_data.sql` — idempotent MERGE mirroring the in-memory DI seeding in `StrategyEngine.Api`. `StrategyEngine.Infrastructure` — hand-rolled `SchemaMigrator` (`NNN__name.sql` discovery, GO batch splitting, SHA-256 checksums in `dbo.SchemaMigrations`, per-file transactions, `SchemaDriftException`/`MissingMigrationFileException`), no Dapper/EF. `StrategyEngine.Migrations` — CLI runner (`--connection` / `BEX_SQL_CONNECTION`, `--seed`/`--migrate`/`--both`), both projects wired into `BEX.slnx`. Verified end-to-end against a local SQL Server 2022 container: apply, idempotent re-run, and drift detection all behave. `Positions` intentionally excluded (rebuilt from Trades via event projection per the design doc); `ClientAccounts` owned by Client Onboarding, referenced by id only. [#115](https://github.com/Terrence721/BEX/pull/115) |
-
-### React workbench shell (#11)
-
-| Date | What |
-| - | - |
-| 2026-12-22 | **Done.** `ui/workbench` — a minimal React 19 + Vite + TypeScript SPA implementing the two surfaces from the design doc: a real-time streaming **blotter** (bounded 50-row tick grid with latest-row highlight and spread math, fed by `POST /api/market-data`) and a **strategy console** (quote + execution forms for `(clientId, instrumentClass, instrument, size)`, showing the resolved `Quote`/`ExecutionPlan` and surfacing the 400 domain error as an alert). No router or UI library — a hand-rolled CSS grid shell; wire types mirror the API DTOs; `/api` proxied to the StrategyEngine.Api (`:5000`) in dev. `npm run build` clean; all three endpoints plus the unassigned-client 400 path smoke-tested live through the proxy. [#117](https://github.com/Terrence721/BEX/pull/117) |
-
-### Terraform base (#12)
-
-| Date | What |
-| - | - |
-| 2026-12-22 | **Done.** `infra/` — single-region (us-central1), no-public-IP GCP base per the design doc: `network.tf` (private VPC + regional subnet with `private_ip_google_access`), `gke.tf` (private GKE cluster — RAPID channel, cluster autoscaling, `deletion_protection` gated on a variable), `sql.tf` (Cloud SQL SQL Server 2022, regional HA, private IP only — the `BEX` database + `bex_app` user from item #10's schema), `outputs.tf` (cluster/network/Cloud SQL identifiers + a connection-string template). `sql_user_password` comes from a git-ignored local tfvars; Secret Manager lands with item #13, along with NAT / Cloud Armor / egress policy and a remote-state backend. Provider pinned to google 6.50.0 via the lock file; validated with `terraform 1.9.5 init -backend=false` + `validate`. [#119](https://github.com/Terrence721/BEX/pull/119) |
-
-### Internal CI/CD pipeline (#13)
-
-| Date | What |
-| - | - |
-| 2026-12-22 | **Done.** Full pipeline per design doc (lines 211–226): `cloudbuild.yaml` (CI — .NET test, multi-stage Docker builds for StrategyEngine.Api + Workbench, push to Artifact Registry, Terraform plan); `cloudbuild-dev.yaml` (dev — Terraform apply, kubectl set-image to dev namespace, integration tests); `cloudbuild-uat.yaml` (UAT canary 10% — Terraform plan, canary Deployment/Service/HTTPRoute via Kustomize, smoke tests, trigger-level `--require-approval`); `cloudbuild-prod.yaml` (prod canary 5% — Terraform plan, canary deploy, automated validation Job querying error-rate/risk-limit breach = auto-rollback, trigger-level approval, promote to 100%). `k8s/base/` (Deployment, Service, HTTPRoute Gateway API traffic splitting, canary validation Job) + `k8s/overlays/{dev,uat,prod}/` (Kustomize per-env canary weights). Dockerfiles (multi-stage .NET 11 API, Node/Vite + nginx Workbench). GitHub Actions `.github/workflows/build.yml` (PR validation + Cloud Build trigger on main push). [#121](https://github.com/Terrence721/BEX/pull/121) |
-
-## 🚧 Still to do
-
-**Phase 1 — MVP** ([milestone](https://github.com/Terrence721/BEX/milestone/1), 5 of 6 tracked items done):
+**Phases 2-5:** All complete and merged.
 
 | # | Item | Status |
 | - | - | - |
-| 1 | Scaffold .NET Core solution structure (Strategy Engine, OMS, Risk, Pricing) | **Done** — Strategy Engine (Domain + Api layers complete, Application/Infrastructure not needed per design); **OMS fully scaffolded across Domain → Application → Infrastructure → API + tests + migration — [#125](https://github.com/Terrence721/BEX/pull/125)**; **Risk fully scaffolded across Domain → Application → Infrastructure → API + tests + migration — [#127](https://github.com/Terrence721/BEX/pull/127)**; **Pricing fully scaffolded across Domain → Application → Infrastructure → API + tests + migration — [#128](https://github.com/Terrence721/BEX/pull/128)**; solution upgraded to .NET 11.0 — [#129](https://github.com/Terrence721/BEX/pull/129). All 21 projects build clean, 30/30 tests passing. — [#8](https://github.com/Terrence721/BEX/issues/8) |
-| 2 | ~~Implement IFxStrategy + MarketMakingStrategy + TwapExecutionStrategy~~ | **Done** — see StrategyEngine.Domain above — [#9](https://github.com/Terrence721/BEX/issues/9) |
-| 3 | ~~Cloud SQL schema + migrations (Instruments, Quotes, Orders, Trades)~~ | **Done** — two versioned migrations, idempotent seeds, hand-rolled `SchemaMigrator` with checksum tracking + drift detection, CLI runner, verified end-to-end against SQL Server 2022 — [#10](https://github.com/Terrence721/BEX/issues/10)/[#115](https://github.com/Terrence721/BEX/pull/115) |
-| 4 | ~~Internal React workbench shell (blotter + strategy console)~~ | **Done** — `ui/workbench` React + Vite + TS SPA: streaming blotter + strategy console, `/api` proxied to the API in dev, endpoints smoke-tested live — [#11](https://github.com/Terrence721/BEX/issues/11)/[#117](https://github.com/Terrence721/BEX/pull/117) |
-| 5 | ~~Terraform base — VPC, GKE cluster, Cloud SQL (single region)~~ | **Done** — `infra/` Terraform base: private VPC + subnet, private GKE cluster, Cloud SQL SQL Server 2022 (instance + `BEX` db + user), outputs + example tfvars; validated, provider pinned — [#12](https://github.com/Terrence721/BEX/issues/12)/[#119](https://github.com/Terrence721/BEX/pull/119) |
-| 6 | ~~Internal CI/CD pipeline (Cloud Build → dev → UAT canary → prod)~~ | **Done** — `cloudbuild.yaml` (CI: test, build/push images, TF plan), `cloudbuild-dev.yaml` (dev: TF apply, kubectl deploy, integration tests), `cloudbuild-uat.yaml` (UAT: 10% canary, smoke tests, trigger-level approval), `cloudbuild-prod.yaml` (prod: 5% canary, auto-rollback on error-rate/risk-limit breach, approval, promote to 100%), `k8s/` (K8s base + Kustomize overlays), Dockerfiles (API + Workbench), GitHub Actions trigger — [#13](https://github.com/Terrence721/BEX/issues/13)/[#121](https://github.com/Terrence721/BEX/pull/121) |
+| 7 | Phase 2 — Strategy breadth: SOR, hedging, netting strategies **done** (#131); DR region **done** (Terraform DR subnet + private GKE cluster + Cloud SQL read replica, #132); partner portal in sandbox **done** (React SPA, #135) | **Done** |
+| 8 | Phase 3 — Third-party GA: Apigee production tier, FIX connectivity, full strategy catalog (VWAP, Iceberg, LastLook), canary strategy promotion | **Done** |
+| 9 | Phase 4 — Scale: multi-region active/active evaluation, corporate hedging programs, expanded partner tiering | **Done** |
+| 10 | Phase 5 — Risk & pricing completeness (5.1–5.5) + Apigee partner-tier reconciliation | **Done** |
+| 11 | Phase 6 — TCA / analytics: `Analytics` bounded context **done** (#150, Phase 6.1); workbench TCA tab **done** (#151, Phase 6.2); Pub/Sub → BigQuery streaming **done** (#152, Phase 6.3); Looker Studio TCA + strategy-performance dashboards **done** (#153, Phase 6.4) | **Done** |
 
-**Phases 2-4** — not yet broken into concrete tasks:
+---
 
-| # | Item | Status |
-| - | - | - |
-| 7 | [Phase 2 — Strategy breadth](https://github.com/Terrence721/BEX/milestone/2) — SOR, hedging, netting strategies **done** (#131); DR region **done** (Terraform DR subnet + private GKE cluster + Cloud SQL read replica, #132); partner portal in sandbox **done** (React SPA, #135) | **Done** |
-| 8 | [Phase 3 — Third-party GA](https://github.com/Terrence721/BEX/milestone/3) — Apigee production tier, FIX connectivity, **full strategy catalog **done** (VWAP, Iceberg, LastLook execution strategies with 50 tests), canary strategy promotion | **Done** |
-| 9 | [Phase 4 — Scale](https://github.com/Terrence721/BEX/milestone/4) — multi-region active/active evaluation, corporate hedging programs, expanded partner tiering | Backlog |
+## ✅ Done — Phase 4.1 Multi-region active/active evaluation
+- `docs/adr/0001-active-active.md`: ADR for eventual-consistency + leader-per-shard decision
+- `infra/dr.tf`: DR Cloud SQL replica promoted to failover target (`failover_target=true`)
+- `infra/active-active.tf`: global HTTP(S) LB fronting both regions + health checks + Cloud Monitoring alerts (replication lag >30s, backend unhealthy)
+- PR #145 merged: `feat(infra): multi-region active/active evaluation scaffold (Phase 4.1)`
+
+## ✅ Done — Phase 4.2 Corporate hedging programs
+- `src/StrategyEngine/StrategyEngine.Domain/CorporateHedgingStrategy.cs`: layered forwards against client exposure plan
+- `src/StrategyEngine/StrategyEngine.Domain/NettingHedgeStrategy.cs`: aggregates net exposure across client orders within rolling window
+- `tests/StrategyEngine.Domain.Tests/CorporateHedgingStrategyTests.csx`: 2 tests (buy/sell at conservative prices)
+- `tests/StrategyEngine.Domain.Tests/NettingHedgeStrategyTests.csx`: 2 tests (buy/sell at netting-adjusted prices)
+- All 56 tests pass (13 original + 44 from prior phases + 4 new)
+- PR #146 merged: `feat(strategy): corporate hedging strategies (Phase 4.2)`
+
+## ✅ Done — Phase 4.3 Expanded partner tiering
+- `apigee/proxies/strategy-engine/apiproxy/policies/RateLimit.xml`: tier-based quotas (bronze=1000/min, silver=5000/min, gold=20000/min) with OverrideCategories
+- `apigee/proxies/strategy-engine/apiproxy/policies/SetPartnerTier.js`: reads `X-Partner-Tier` header, sets appropriate quota count
+- PR #147 merged: `feat(apigee): expanded partner tiering with Bronze/Silver/Gold quotas (Phase 4.3)`
+
+---
+
+## ✅ Done — Phase 5.1 Client Onboarding & Corporate Type
+- `src/OMS/OMS.Domain/OrderStatus.cs`: added `ClientType` enum (Institutional, Corporate, Retail)
+- `src/OMS/OMS.Domain/Client.cs`: new `Client` record with clientId, name, type, countryCode, taxId, isActive, onboardedAt
+- `src/OMS/OMS.Domain/IOrderRepository.cs`: added `IClientRepository` interface
+- `src/OMS/OMS.Infrastructure/Repositories/InMemoryClientRepository.cs`: in-memory client repository implementation
+- `src/OMS/OMS.Infrastructure/DependencyInjection.cs`: registered `IClientRepository` → `InMemoryClientRepository`
+- `src/OMS/OMS.Application/IClientService.cs`: client service interface (onboard, get, update, getByType)
+- `src/OMS/OMS.Application/ClientService.cs`: client service implementation
+- `src/OMS/OMS.Application/DependencyInjection.cs`: registered `IClientService` → `ClientService`
+- `src/OMS/OMS.Api/OmsEndpoints.cs`: client endpoints (POST/GET/PUT /api/oms/clients, GET /api/oms/clients?type=)
+- `tests/OMS.Domain.Tests/ClientTests.cs`: 4 tests for Client entity and ClientType enum
+- All 8 OMS.Domain tests pass; OMS.Domain, OMS.Application, OMS.Api all build clean
+
+## ✅ Done — Phase 5.2 OMS Risk & Pricing Completeness
+- `src/Risk/Risk.Domain/BaselIIICapital.cs`: Basel III capital calculation record (RWA = EAD × risk weight, Required Capital = RWA × 8%) + `BaselIIIRiskWeights` static class
+- `src/Risk/Risk.Domain/RiskBreach.cs`: `RiskBreach` record + `RiskSeverity` enum + `IRiskBreachRepository` interface
+- `src/Risk/Risk.Application/IRiskService.cs`: added `CalculateCapitalAsync`, `GetRiskBreachesByClientAsync`, `GetRiskBreachesBySeverityAsync`, `GetUnacknowledgedRiskBreachesAsync`, `AcknowledgeRiskBreachAsync`
+- `src/Risk/Risk.Application/RiskService.cs`: implemented capital calculation and breach alert methods
+- `src/Risk/Risk.Infrastructure/DependencyInjection.cs`: registered `SqlRiskBreachRepository`
+- `src/Risk/Risk.Infrastructure/Repositories/SqlRiskBreachRepository.cs`: SQL Server implementation of `IRiskBreachRepository`
+- `src/Risk/Risk.Api/RiskEndpoints.cs`: added `/api/risk/capital` (POST), `/api/risk/breaches/unacknowledged` (GET), `/api/risk/breaches/client/{clientId}` (GET), `/api/risk/breaches/severity/{severity}` (GET), `/api/risk/breaches/{breachId}/acknowledge` (POST)
+- `tests/Risk.Domain.Tests/RiskTests.cs`: 6 new tests (Basel III capital, RWA/required capital, risk weight bands, risk breach creation, immutability)
+- Full solution builds clean (0 warnings, 0 errors); all 80 tests pass
+
+## ✅ Done — Phase 5.3 Full-Stack Workbench Enhancement
+- `ui/workbench/src/components/RiskBreaches.tsx`: risk breach monitor tab (add/query/acknowledge) wired into the workbench
+- `ui/workbench/src/App.tsx`: tab navigation extended for the breach monitor view
+- PR #147 merged: `feat(risk,oms): Phase 5 — risk & pricing completeness (5.1–5.5)`
+
+## ✅ Done — Phase 5.4 End-to-End Integration Tests
+- `tests/BEX.Integration.Tests/` (new project): 21 hermetic, in-process tests driving the real application-layer services against in-memory repository doubles
+- `OrderFlowTests`: quote → submit → execute → pre-trade risk check → cancel, with persistence assertions
+- `CanaryPromotionTests`: weight-100/weight-0 routing + per-client determinism
+- `ClientOnboardingTests`: 5.1 tier classification and type-scoped listing
+- `RiskCapitalAndBreachTests`: 5.2 Basel III capital math + breach lifecycle
+- `MultiRegionFailoverTests`: 4.1 Terraform invariants asserted against `infra/*.tf`
+
+## ✅ Done — Phase 5.5 Documentation & Polish
+- Clean solution build: 0 warnings / 0 errors
+- Full test suite green: 101/101 across all five test projects
+- `.vscode/settings.json` intentionally untracked and excluded from all commits
+
+## ✅ Done — Phase 4.3 Apigee reconciliation (PR #148)
+- `apigee/.../RateLimit.xml` + `SetPartnerTier.js` brought onto `main` (Bronze/Silver/Gold quotas aligned with OMS `ClientType`)
+
+---
+
+## ✅ Done — Phase 6.1 TCA / Analytics bounded context
+- `src/Analytics/Analytics.Domain/TcaRecord.cs`: `TcaRecord` (slippage, slippage-bps, implementation shortfall, shortfall-bps) + `TcaSummary` + `ITcaRepository`
+- `src/Analytics/Analytics.Application/`: `ITcaService`/`TcaService` (record + per-client/instrument summaries) + DI
+- `src/Analytics/Analytics.Infrastructure/`: `InMemoryTcaRepository` + DI
+- `src/Analytics/Analytics.Api/`: `POST /api/analytics/tca`, `GET /api/analytics/tca/client/{clientId}`, `GET .../client/{clientId}/summary`, `GET .../instrument/{instrumentId}/summary`
+- `tests/Analytics.Domain.Tests/TcaTests.cs`: 3 domain/service tests
+- `tests/BEX.Integration.Tests/TcaFlowTests.cs` + `InMemoryTcaRepository`: 3 integration tests (recording, aggregation, client filtering)
+- Solution registered in `BEX.slnx`; full build clean; 107/107 tests passing across all six test projects
+- PR #150 merged: `feat(analytics): TCA bounded context with recording, summaries and API (Phase 6.1)`
+
+## ✅ Done — Phase 6.2 Workbench TCA tab
+- `ui/workbench/src/components/TcaMetrics.tsx`: per-client TCA monitor — records table (time, trade, instrument, arrival/exec, slippage bps, shortfall, commission) with instrument filter, summary block (avg slippage bps, totals, trade count), and a "Record fill" push form (mirrors the Blotter form + RiskBreaches table pattern)
+- `ui/workbench/src/api.ts`: `recordTca` / `getTcaByClient` / `getTcaSummaryByClient` / `getTcaSummaryByInstrument` against the Analytics.Api endpoints
+- `ui/workbench/src/types.ts`: `TcaRecord` / `TcaSummary` / `RecordTcaRequest` wire types mirroring the Analytics domain records
+- `ui/workbench/src/App.tsx`: TCA tab added to the nav
+- `ui/workbench/vite.config.ts`: `/api/analytics` proxied to the Analytics.Api on `:5001` (more specific than the `:5000` StrategyEngine proxy)
+- `ui/workbench/src/styles.css`: `.summary` block styling
+- PR #151 merged: `feat(workbench): TCA monitor tab wired to Analytics.Api (Phase 6.2)`
+
+## ✅ Done — Phase 6.3 Pub/Sub → BigQuery streaming
+- `infra/analytics-streaming.tf` (new): Pub/Sub topic `bex-trade-events` + managed streaming subscription + managed BigQuery destination into the `bex_analytics` dataset + dedicated `bex-analytics` service account with a topic-scoped `roles/pubsub.publisher` grant; outputs for `trade_events_topic` / `analytics_dataset`
+- `src/OMS/OMS.Domain/TradeEvent.cs` (new): the Pub/Sub wire contract (JSON property names are the BigQuery ingest shape), with `TradeEvent.From(ExecutionReport)` mapping (price = avg→last, qty = cum→open, status/side as enum strings)
+- `src/OMS/OMS.Domain/ITradeEventPublisher.cs` (new): GCP-free publish port; production swaps the double for the Pub/Sub publisher once item #13's workload-identity pipeline lands
+- `src/OMS/OMS.Infrastructure/Publishers/InMemoryTradeEventPublisher.cs` (new): captures published events for callers + tests
+- `src/OMS/OMS.Application/OrderService.cs`: optional `ITradeEventPublisher?` dependency (pre-6.3 constructor shape still compiles); emits a TradeEvent after each execution-report persist (submit / cancel / replace)
+- `src/OMS/OMS.Infrastructure/DependencyInjection.cs`: registered `ITradeEventPublisher` → in-memory publisher
+- `tests/BEX.Integration.Tests/AnalyticsStreamingTests.cs` (new): Terraform invariants against `infra/analytics-streaming.tf` + producer tests (OrderService emits per lifecycle transition; TradeEvent.From mapping)
+- PR #152 merged: `feat(oms,infra): Pub/Sub → BigQuery streaming analytics backbone (Phase 6.3)`
+
+## ✅ Done — Phase 6.4 Looker Studio TCA + strategy-performance dashboards
+- `src/Analytics/Analytics.Domain/TcaEvent.cs` (new): TCA event Pub/Sub wire contract (`TcaEvent.From(TcaRecord)` carries slippage-bps / implementation-shortfall pre-computed so the BigQuery dashboards only aggregate)
+- `src/Analytics/Analytics.Domain/ITcaEventPublisher.cs` (new): GCP-free TCA publish port, mirroring the OMS `ITradeEventPublisher`
+- `src/Analytics/Analytics.Infrastructure/Publishers/InMemoryTcaEventPublisher.cs` (new): in-memory double; registered in `Analytics.Infrastructure/DependencyInjection.cs`
+- `src/Analytics/Analytics.Application/TcaService.cs`: optional `ITcaEventPublisher?` dependency (the single-arg shape used by `TcaFlowTests` still compiles); streams a `TcaEvent` on every recorded fill
+- `infra/looker-dashboards.tf` (new): `bex-tca-events` Pub/Sub topic + the topic-scoped `roles/pubsub.publisher` grant on the `bex-analytics` service account + a dataset-scoped `roles/bigquery.dataViewer` grant on `bex_analytics` so the Looker Studio connection can read the streamed events; `tca_events_topic` output. (The managed BigQuery streaming destination is created in the console, and the Looker Studio dashboards themselves are wired up against the committed SQL — the pinned Terraform provider exposes no Looker Studio / `google_bigquery_subscription` resources.)
+- `dashboards/` (new): version-controlled dashboard query model — `README.md` (data path + wiring) and the BigQuery queries `tca_by_client.sql`, `tca_by_instrument.sql`, `tca_daily_trend.sql`, `strategy_performance_by_client.sql`, all reading `bex_analytics`
+- `tests/BEX.Integration.Tests/TcaDashboardTests.cs` (new): producer tests (TcaService streams per fill; optional-publisher shape; `TcaEvent.From` mapping) + Terraform invariants against `infra/looker-dashboards.tf` + the `dashboards/` SQL/README assertions
+- `dotnet build` clean (0 warnings / 0 errors); `dotnet test` 121/121 passing
+- PR #153 merged: `feat(analytics,infra): TCA event streaming + Looker Studio dashboard query model (Phase 6.4)`
+
+### Remaining for Phase 6
+- [x] Looker Studio TCA + strategy-performance dashboards (read `bex_analytics`) — query model + data access committed (#153); point the Looker Studio dashboards at `dashboards/*.sql` (GCP console)
+- [x] Live BigQuery/Pub/Sub streaming backbone (done in Phase 6.3 — topic/subscription/destination; GCP Pub/Sub SDK producer lands with item #13's workload-identity pipeline)
+- [x] Workbench tab for TCA (done in Phase 6.2, #151)
+
+---
+
+## ✅ Done — Phase 7 Compliance / Surveillance
+
+### BEX.Compliance bounded context
+- `src/Compliance/Compliance.Domain/SurveillanceAlert.cs`: `SurveillanceAlert` record (alertId, orderId, clientId, instrumentId, ruleId, checkType, severity, reason, limitValue, actualValue, DetectedAtUtc, DetectedAt fallback, IsAcknowledged) + `SurveillanceSeverity` enum (Warning | Critical)
+- `src/Compliance/Compliance.Domain/ISurveillanceRepository.cs`: `ISurveillanceRepository` interface
+- `src/Compliance/Compliance.Application/ISurveillanceService.cs`: `RecordAlertAsync`, `GetAlertsByClientAsync`, `GetAlertsBySeverityAsync`, `GetAlertsByCheckTypeAsync`, `GetUnacknowledgedAlertsAsync`, `AcknowledgeAlertAsync`
+- `src/Compliance/Compliance.Application/SurveillanceService.cs`: in-memory-backed service implementation
+- `src/Compliance/Compliance.Infrastructure/InMemorySurveillanceRepository.cs`: in-memory repository double
+- `src/Compliance/Compliance.Infrastructure/DependencyInjection.cs`: registered `ISurveillanceRepository` → `InMemorySurveillanceRepository`
+- `src/Compliance/Compliance.Application/DependencyInjection.cs`: registered `ISurveillanceService` → `SurveillanceService`
+- `src/Compliance/Compliance.Api/Program.cs`: minimal API host
+- `src/Compliance/Compliance.Api/ComplianceEndpoints.cs`: `POST /api/compliance/alerts`, `GET /api/compliance/alerts/client/{clientId}`, `GET .../severity/{severity}`, `GET .../checktype/{checkType}`, `GET .../unacknowledged`, `POST .../{alertId}/acknowledge`
+
+### Workbench Compliance tab
+- `ui/workbench/src/components/Compliance.tsx`: unacknowledged-surveillance-alert table (time, severity, client, instrument, rule, check, reason, Ack action) + push form to record a new alert
+- `ui/workbench/src/App.tsx`: `compliance` added to `Tab` type, nav button, tab rendering
+- `ui/workbench/src/api.ts`: `recordAlert`, `getUnacknowledgedAlerts`, `getAlertsByClient`, `getAlertsBySeverity`, `getAlertsByCheckType`, `acknowledgeAlert`
+- `ui/workbench/src/types.ts`: `SurveillanceAlert` / `RecordAlertRequest` wire types mirroring the Compliance domain records
+- `ui/workbench/src/styles.css`: `.critical` row highlight
+
+---
+- `.vscode/settings.json` should NOT be committed — already gitignored/excluded

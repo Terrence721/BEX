@@ -1,7 +1,9 @@
 using BEX.OMS.Domain;
+using BEX.OMS.Infrastructure.Publishers;
 using BEX.OMS.Infrastructure.Repositories;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+
 
 namespace BEX.OMS.Infrastructure;
 
@@ -23,6 +25,12 @@ public static class DependencyInjection
         // Repository implementations — Cloud SQL replaces the in-memory repository.
         services.AddScoped(sp => new SqlOrderRepository(connectionString));
         services.AddScoped(sp => new SqlExecutionReportRepository(connectionString));
+        services.AddScoped<IClientRepository, InMemoryClientRepository>();
+
+        // Analytics event backbone (Phase 6.3): the OMS publishes trade events to the
+        // analytics Pub/Sub topic. The in-memory double stands in until the GCP Pub/Sub
+        // publisher (workload-identity service account, item #13) lands.
+        services.AddScoped<ITradeEventPublisher, InMemoryTradeEventPublisher>();
 
         return services;
     }

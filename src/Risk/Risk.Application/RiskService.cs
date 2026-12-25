@@ -9,11 +9,14 @@ public sealed class RiskService : IRiskService
 {
     private readonly IRiskCheckRepository _riskCheckRepository;
     private readonly IRiskLimitRepository _riskLimitRepository;
+    private readonly IRiskBreachRepository _riskBreachRepository;
 
-    public RiskService(IRiskCheckRepository riskCheckRepository, IRiskLimitRepository riskLimitRepository)
+    public RiskService(IRiskCheckRepository riskCheckRepository, IRiskLimitRepository riskLimitRepository,
+        IRiskBreachRepository riskBreachRepository)
     {
         _riskCheckRepository = riskCheckRepository;
         _riskLimitRepository = riskLimitRepository;
+        _riskBreachRepository = riskBreachRepository;
     }
 
     public Task<IEnumerable<RiskCheck>> CheckRiskAsync(string orderId, string clientId, string instrumentId,
@@ -84,5 +87,35 @@ public sealed class RiskService : IRiskService
     public Task<bool> RemoveRiskLimitAsync(string limitId, CancellationToken cancellationToken = default)
     {
         return Task.FromResult(_riskLimitRepository.Remove(limitId));
+    }
+
+    public Task<BaselIIICapital> CalculateCapitalAsync(string clientId, decimal exposureAtDefault,
+        decimal riskWeight, CancellationToken cancellationToken = default)
+    {
+        var capital = new BaselIIICapital(clientId, exposureAtDefault, riskWeight, DateTimeOffset.UtcNow);
+        return Task.FromResult(capital);
+    }
+
+    public Task<IEnumerable<RiskBreach>> GetRiskBreachesByClientAsync(string clientId,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(_riskBreachRepository.GetByClientId(clientId));
+    }
+
+    public Task<IEnumerable<RiskBreach>> GetRiskBreachesBySeverityAsync(RiskSeverity severity,
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(_riskBreachRepository.GetBySeverity(severity));
+    }
+
+    public Task<IEnumerable<RiskBreach>> GetUnacknowledgedRiskBreachesAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(_riskBreachRepository.GetUnacknowledged());
+    }
+
+    public Task<bool> AcknowledgeRiskBreachAsync(string breachId, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(_riskBreachRepository.Acknowledge(breachId));
     }
 }

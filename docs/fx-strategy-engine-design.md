@@ -272,3 +272,5 @@ Observability runs on Cloud Monitoring, Cloud Trace, and Cloud Logging with per-
 | 2 — Strategy breadth | Q1 2027 | Add SOR, hedging, netting strategies; DR region live; partner portal in sandbox only |
 | 3 — Third-party GA | Q2 2027 | Apigee production tier, FIX connectivity, full strategy catalog, deployment automation dashboard for canary strategy promotion |
 | 4 — Scale | Q3 2027+ | Multi-region active/active evaluation, corporate hedging-program strategies, expanded partner tiering |
+| 5 — Risk & pricing | Q4 2027+ | Client onboarding & corporate type, OMS risk/pricing completeness, workbench risk-breach monitor, end-to-end integration tests, docs & polish |
+| 6 — TCA / analytics | 2028 | Transaction cost analysis bounded context (slippage, implementation shortfall, per-client/instrument summaries) on the BigQuery/Pub/Sub analytics backbone; Looker Studio TCA dashboards |

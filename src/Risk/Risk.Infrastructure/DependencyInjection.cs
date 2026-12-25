@@ -22,6 +22,7 @@ public static class DependencyInjection
         // Repository implementations — Cloud SQL replaces the in-memory repository.
         services.AddScoped(sp => new SqlRiskCheckRepository(connectionString));
         services.AddScoped(sp => new SqlRiskLimitRepository(connectionString));
+        services.AddScoped(sp => new SqlRiskBreachRepository(connectionString));
 
         return services;
     }
