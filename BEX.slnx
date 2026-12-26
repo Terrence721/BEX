@@ -63,6 +63,9 @@
     <Project Path="tests/OMS.Application.Tests/OMS.Application.Tests.csproj" />
     <Project Path="tests/BEX.Integration.Tests/BEX.Integration.Tests.csproj" />
     <Project Path="tests/Analytics.Application.Tests/Analytics.Application.Tests.csproj" />
-  <Project Path="tests/Analytics.Domain.Tests/Analytics.Domain.Tests.csproj" />
+    <Project Path="tests/Analytics.Domain.Tests/Analytics.Domain.Tests.csproj" />
+    <Project Path="tests/Pricing.Application.Tests/Pricing.Application.Tests.csproj" />
+    <Project Path="tests/Settlement.Application.Tests/Settlement.Application.Tests.csproj" />
+    <Project Path="tests/StrategyEngine.Application.Tests/StrategyEngine.Application.Tests.csproj" />
   </Folder>
 </Solution>
