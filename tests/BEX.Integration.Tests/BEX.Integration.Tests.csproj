@@ -42,6 +42,9 @@
     <ProjectReference Include="..\..\src\Analytics\Analytics.Domain\Analytics.Domain.csproj" />
     <ProjectReference Include="..\..\src\StrategyEngine\StrategyEngine.Application\StrategyEngine.Application.csproj" />
     <ProjectReference Include="..\..\src\StrategyEngine\StrategyEngine.Domain\StrategyEngine.Domain.csproj" />
+    <ProjectReference Include="..\..\src\StrategyEngine\StrategyEngine.Api\StrategyEngine.Api.csproj">
+      <Aliases>StrategyEngineApiProgram</Aliases>
+    </ProjectReference>
     <ProjectReference Include="..\..\src\Compliance\Compliance.Api\Compliance.Api.csproj">
       <Aliases>ComplianceApiProgram</Aliases>
     </ProjectReference>
