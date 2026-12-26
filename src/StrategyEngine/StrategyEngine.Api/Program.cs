@@ -15,10 +15,26 @@ builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =
 // package and MapSwagger() once that's in scope; not wired here to keep the restore minimal.
 builder.Services.AddOpenApi();
 
+// The endpoints take IHubContext<PriceHub> (market-data fan-out). Without AddSignalR() the hub
+// context is unknown at endpoint-metadata inference, which fails every route on first request —
+// including /openapi and /swagger — with "Failure to infer one or more parameters".
+builder.Services.AddSignalR();
+
 // Market data: one shared, in-memory price feed that the strategies read from. Stands in for
 // the Pricing service's `rate.updated` stream until the real feed exists. All three registrations
 // resolve the same instance, so a tick pushed via IMarketDataReactive is visible to every strategy.
-builder.Services.AddSingleton<InMemoryLatestPriceProvider>();
+// The two dev ticks are seeded at registration so the workbench's execution-plan lookup
+// (client-1 Futures -> execution strategy on GBPUSD) has a live price to run against on cold start —
+// without a tick the strategy throws "No market data received yet" and the route 400s.
+builder.Services.AddSingleton<InMemoryLatestPriceProvider>(_ =>
+{
+    var provider = new InMemoryLatestPriceProvider();
+    var now = DateTimeOffset.UtcNow;
+    // cspell:ignore EURUSD GBPUSD
+    provider.OnMarketDataUpdate(new Tick("EURUSD", 1.0780m, 1.0785m, now));
+    provider.OnMarketDataUpdate(new Tick("GBPUSD", 1.2345m, 1.2346m, now));
+    return provider;
+});
 builder.Services.AddSingleton<ILatestPriceProvider>(sp => sp.GetRequiredService<InMemoryLatestPriceProvider>());
 builder.Services.AddSingleton<IMarketDataReactive>(sp => sp.GetRequiredService<InMemoryLatestPriceProvider>());
 
@@ -27,6 +43,7 @@ builder.Services.AddSingleton<IMarketDataReactive>(sp => sp.GetRequiredService<I
 builder.Services.AddSingleton<IStrategyAssignmentRepository>(_ =>
     new InMemoryStrategyAssignmentRepository(
         new StrategyAssignment("client-1", "Spot", "mm-1", "1.0", DateTimeOffset.UnixEpoch, "mm-canary", "1.1", 10),
+        // cspell:ignore twap
         new StrategyAssignment("client-1", "Futures", "twap-1", "1.0", DateTimeOffset.UnixEpoch)));
 
 // Capability-split strategy registries, keyed by StrategyId. The outer factory resolves the
