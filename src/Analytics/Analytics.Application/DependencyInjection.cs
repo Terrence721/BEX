@@ -13,7 +13,8 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddAnalyticsApplication(this IServiceCollection services, IConfiguration configuration)
     {
-        // MediatR for CQRS — registers all handlers from the assembly
+        // CQRS mediator — registers all handlers from the assembly
+        // cspell:ignore Mediat
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
 
         // Infrastructure (reference data store)
