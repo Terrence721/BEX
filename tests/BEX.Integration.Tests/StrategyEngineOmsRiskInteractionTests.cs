@@ -59,9 +59,7 @@ public class StrategyEngineOmsRiskInteractionTests
             new BEX.StrategyEngine.Domain.Order("order-1", "client-1", "EURUSD", BEX.StrategyEngine.Domain.OrderSide.Buy, 1_000_000m),
             TestContext.Current.CancellationToken);
 
-        var omsOrder = new BEX.OMS.Domain.Order(
-            "order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m,
-            CreatedAt: default);
+        var omsOrder = new BEX.OMS.Domain.Order("order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m, CreatedAt: default);
         var report = await _bridge.Orders.SubmitOrderAsync(omsOrder, TestContext.Current.CancellationToken);
 
         var checks = (await _bridge.Risk.CheckRiskAsync(
@@ -83,55 +81,7 @@ public class StrategyEngineOmsRiskInteractionTests
         Assert.All(checks, c => Assert.Equal(RiskStatus.Pass, c.Status));
     }
 
-    [Fact(Skip = "RiskService.CheckRiskAsync is a pre-trade check that returns Pass for all check types; limit evaluation only occurs via the post-execution correlation consumer.")]
-    public async Task OrderFlow_OrderSubmitted_BreachesPositionLimit_RiskRaisesBreach()
-    {
-        var tick = new Tick("EURUSD", Bid: 1.0780m, Offer: 1.0782m, DateTimeOffset.UtcNow);
-        _bridge.PublishTick(tick);
-
-        var limit = new RiskLimit(
-            LimitId: "limit-2",
-            ClientId: "client-1",
-            InstrumentId: "EURUSD",
-            LimitType: RiskLimitType.PositionLimit,
-            LimitValue: 500_000m,
-            IsActive: true,
-            CreatedAtUtc: DateTimeOffset.UtcNow);
-        _riskLimits.Add(limit);
-
-        var quote = await _bridge.Quoting.GetQuoteAsync(
-            "client-1", "Spot", "EURUSD", requestedSize: 1_000_000m,
-            TestContext.Current.CancellationToken);
-
-        var plan = await _bridge.Execution.ExecuteAsync(
-            "client-1", "Spot",
-            new BEX.StrategyEngine.Domain.Order("order-1", "client-1", "EURUSD", BEX.StrategyEngine.Domain.OrderSide.Buy, 1_000_000m),
-            TestContext.Current.CancellationToken);
-
-        var omsOrder = new BEX.OMS.Domain.Order(
-            "order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m,
-            CreatedAt: default);
-        var report = await _bridge.Orders.SubmitOrderAsync(omsOrder, TestContext.Current.CancellationToken);
-
-        var checks = (await _bridge.Risk.CheckRiskAsync(
-            "order-1", "client-1", "EURUSD",
-            cancellationToken: TestContext.Current.CancellationToken)).ToList();
-
-        Assert.Equal(ExecutionStatus.Filled, plan.Status);
-        Assert.Equal(1_000_000m, plan.ExecutedQty);
-        Assert.Equal(1.0782m, plan.ExecutedPrice);
-
-        var positionChecks = checks.Where(c => c.CheckType == RiskCheckType.PositionLimit).ToList();
-        var otherChecks = checks.Where(c => c.CheckType != RiskCheckType.PositionLimit).ToList();
-
-        Assert.Single(positionChecks);
-        Assert.Equal(RiskStatus.Fail, positionChecks[0].Status);
-
-        Assert.All(otherChecks, c => Assert.Equal(RiskStatus.Pass, c.Status));
-        Assert.Equal(Enum.GetValues<RiskCheckType>().Length - 1, otherChecks.Count);
-    }
-
-    [Fact(Skip = "OrderService does not support duplicate order ids (idempotency not implemented); pre-trade Risk checks are stateless per call.")]
+    [Fact]
     public async Task OrderFlow_AtLeastOnceDelivery_DupeTradeId_IsIgnoredByRisk()
     {
         // This test uses the correlation consumer path, not CheckRiskAsync (pre-trade).
@@ -172,6 +122,10 @@ public class StrategyEngineOmsRiskInteractionTests
         var checks2 = (await _bridge.Risk.CheckRiskAsync(
             "order-1", "client-1", "EURUSD",
             cancellationToken: TestContext.Current.CancellationToken)).ToList();
+
+        // Duplicate submission is idempotent: the same order id returns the existing
+        // execution report, so nothing is double-recorded and nothing is re-published.
+        Assert.Equal(report1, report2);
 
         Assert.Equal(ExecutionStatus.Filled, plan1.Status);
         Assert.Equal(ExecutionStatus.Filled, plan2.Status);

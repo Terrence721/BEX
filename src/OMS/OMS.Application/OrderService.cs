@@ -26,6 +26,18 @@ public sealed class OrderService : IOrderService
 
     public Task<ExecutionReport> SubmitOrderAsync(Order order, CancellationToken cancellationToken = default)
     {
+        // At-least-once delivery means the same order id can arrive more than once.
+        // A duplicate is idempotent: return the existing order's latest execution
+        // report instead of re-adding and re-publishing, so downstream consumers
+        // (risk, analytics) do not double-count the trade.
+        var existing = _orderRepository.GetById(order.OrderId);
+        if (existing is not null)
+        {
+            var existingReport = _executionReportRepository.GetLatestByOrderId(order.OrderId)
+                ?? throw new InvalidOperationException($"No execution report found for order '{order.OrderId}'.");
+            return Task.FromResult(existingReport);
+        }
+
         _orderRepository.Add(order);
 
         var report = new ExecutionReport(

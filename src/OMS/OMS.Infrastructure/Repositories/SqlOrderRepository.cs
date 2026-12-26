@@ -133,10 +133,11 @@ public sealed class SqlOrderRepository : IOrderRepository
         }
         catch (SqlException ex) when (ex.Number == 2627 || ex.Number == 2601)
         {
-            // Order ids are the primary key. Re-submitting an id that already exists is a
-            // duplicate (HTTP 400 via the OMS error middleware), not a server fault (500) —
-            // this mirrors the InMemoryOrderRepository the tests pin against, which throws
-            // InvalidOperationException for an existing id.
+            // Order ids are the primary key. OrderService dedupes by order id before
+            // calling Add, so this path is defense-in-depth for callers that bypass
+            // the service (e.g. direct store writes). It throws InvalidOperationException,
+            // which the OMS error middleware surfaces as HTTP 400 — this mirrors the
+            // InMemoryOrderRepository the tests pin against.
             throw new InvalidOperationException($"Order '{order.OrderId}' already exists.");
         }
     }

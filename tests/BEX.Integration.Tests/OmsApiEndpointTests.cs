@@ -220,13 +220,17 @@ public class OmsApiEndpointTests : IClassFixture<OmsApiWebApplicationFactory>
     }
 
     [Fact]
-    public async Task SubmitOrderEndpoint_DuplicateOrderId_ReturnsBadRequest()
+    public async Task SubmitOrderEndpoint_DuplicateOrderId_IsIdempotent_ReturnsExistingReport()
     {
         // Arrange
         await OnboardClientAsync("oms-client-14", "Eps Fund", ClientType.Institutional);
         await SubmitOrderAsync("oms-order-12", "oms-client-14", "EURUSD", OrderSide.Buy, 150_000m);
+        var firstResponse = await _client.GetAsync("/api/oms/orders/oms-order-12/executions/latest", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, firstResponse.StatusCode);
+        var first = await firstResponse.Content.ReadFromJsonAsync<ExecutionReport>(_jsonOptions, TestContext.Current.CancellationToken);
+        Assert.NotNull(first);
 
-        // Act - re-submit the same order id
+        // Act - re-submit the same order id (at-least-once delivery)
         var dto = new
         {
             OrderId = "oms-order-12",
@@ -239,11 +243,18 @@ public class OmsApiEndpointTests : IClassFixture<OmsApiWebApplicationFactory>
         var content = new StringContent(JsonSerializer.Serialize(dto), Encoding.UTF8, "application/json");
         var response = await _client.PostAsync("/api/oms/orders", content, TestContext.Current.CancellationToken);
 
-        // Assert - the store's duplicate failure surfaces as 400 with the error body
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        var error = await response.Content.ReadFromJsonAsync<Dictionary<string, string?>>(_jsonOptions, TestContext.Current.CancellationToken);
-        Assert.NotNull(error);
-        Assert.Contains("oms-order-12", error["error"]);
+        // Assert - the duplicate is deduped: 200 with the existing execution report,
+        // and the executions history still holds exactly one report for the order.
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var report = await response.Content.ReadFromJsonAsync<ExecutionReport>(_jsonOptions, TestContext.Current.CancellationToken);
+        Assert.NotNull(report);
+        Assert.Equal(first, report);
+
+        var execResponse = await _client.GetAsync("/api/oms/orders/oms-order-12/executions", TestContext.Current.CancellationToken);
+        Assert.Equal(HttpStatusCode.OK, execResponse.StatusCode);
+        var executions = await execResponse.Content.ReadFromJsonAsync<IEnumerable<ExecutionReport>>(_jsonOptions, TestContext.Current.CancellationToken);
+        Assert.NotNull(executions);
+        Assert.Single(executions);
     }
 
     [Fact]
