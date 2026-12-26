@@ -59,7 +59,9 @@ public class StrategyEngineOmsRiskInteractionTests
             new BEX.StrategyEngine.Domain.Order("order-1", "client-1", "EURUSD", BEX.StrategyEngine.Domain.OrderSide.Buy, 1_000_000m),
             TestContext.Current.CancellationToken);
 
-        var omsOrder = new BEX.OMS.Domain.Order("order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m);
+        var omsOrder = new BEX.OMS.Domain.Order(
+            "order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m,
+            CreatedAt: default);
         var report = await _bridge.Orders.SubmitOrderAsync(omsOrder, TestContext.Current.CancellationToken);
 
         var checks = (await _bridge.Risk.CheckRiskAsync(
@@ -106,7 +108,9 @@ public class StrategyEngineOmsRiskInteractionTests
             new BEX.StrategyEngine.Domain.Order("order-1", "client-1", "EURUSD", BEX.StrategyEngine.Domain.OrderSide.Buy, 1_000_000m),
             TestContext.Current.CancellationToken);
 
-        var omsOrder = new BEX.OMS.Domain.Order("order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m);
+        var omsOrder = new BEX.OMS.Domain.Order(
+            "order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m,
+            CreatedAt: default);
         var report = await _bridge.Orders.SubmitOrderAsync(omsOrder, TestContext.Current.CancellationToken);
 
         var checks = (await _bridge.Risk.CheckRiskAsync(
@@ -150,7 +154,7 @@ public class StrategyEngineOmsRiskInteractionTests
             new BEX.StrategyEngine.Domain.Order("order-1", "client-1", "EURUSD", BEX.StrategyEngine.Domain.OrderSide.Buy, 1_000_000m),
             TestContext.Current.CancellationToken);
 
-        var order1 = new BEX.OMS.Domain.Order("order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m);
+        var order1 = new BEX.OMS.Domain.Order("order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m, CreatedAt: default);
         var report1 = await _bridge.Orders.SubmitOrderAsync(order1, TestContext.Current.CancellationToken);
 
         var checks1 = (await _bridge.Risk.CheckRiskAsync(
@@ -162,7 +166,7 @@ public class StrategyEngineOmsRiskInteractionTests
             new BEX.StrategyEngine.Domain.Order("order-1", "client-1", "EURUSD", BEX.StrategyEngine.Domain.OrderSide.Buy, 1_000_000m),
             TestContext.Current.CancellationToken);
 
-        var order2 = new BEX.OMS.Domain.Order("order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m);
+        var order2 = new BEX.OMS.Domain.Order("order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m, CreatedAt: default);
         var report2 = await _bridge.Orders.SubmitOrderAsync(order2, TestContext.Current.CancellationToken);
 
         var checks2 = (await _bridge.Risk.CheckRiskAsync(
@@ -197,7 +201,7 @@ public class StrategyEngineOmsRiskInteractionTests
             new BEX.StrategyEngine.Domain.Order("order-1", "client-1", "EURUSD", BEX.StrategyEngine.Domain.OrderSide.Buy, 500_000m),
             TestContext.Current.CancellationToken);
 
-        var order1 = new BEX.OMS.Domain.Order("order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 500_000m);
+        var order1 = new BEX.OMS.Domain.Order("order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 500_000m, CreatedAt: default);
         var report1 = await _bridge.Orders.SubmitOrderAsync(order1, TestContext.Current.CancellationToken);
 
         var checks1 = (await _bridge.Risk.CheckRiskAsync(
@@ -209,7 +213,7 @@ public class StrategyEngineOmsRiskInteractionTests
             new BEX.StrategyEngine.Domain.Order("order-2", "client-1", "EURUSD", BEX.StrategyEngine.Domain.OrderSide.Buy, 500_000m),
             TestContext.Current.CancellationToken);
 
-        var order2 = new BEX.OMS.Domain.Order("order-2", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 500_000m);
+        var order2 = new BEX.OMS.Domain.Order("order-2", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 500_000m, CreatedAt: default);
         var report2 = await _bridge.Orders.SubmitOrderAsync(order2, TestContext.Current.CancellationToken);
 
         var checks2 = (await _bridge.Risk.CheckRiskAsync(

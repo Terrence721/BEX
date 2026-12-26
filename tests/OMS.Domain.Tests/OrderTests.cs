@@ -10,7 +10,8 @@ public sealed class OrderTests
             "CLIENT-001",
             "EURUSD",
             OrderSide.Buy,
-            100000m);
+            100000m,
+            CreatedAt: default);
 
         Assert.Equal("ORD-001", order.OrderId);
         Assert.Equal("CLIENT-001", order.ClientId);
@@ -35,8 +36,9 @@ public sealed class OrderTests
             "GBPUSD",
             OrderSide.Sell,
             50000m,
-            OrderType.Limit,
-            1.2500m);
+            CreatedAt: default,
+            Type: OrderType.Limit,
+            LimitPrice: 1.2500m);
 
         Assert.Equal(OrderType.Limit, order.Type);
         Assert.Equal(1.2500m, order.LimitPrice);
@@ -52,7 +54,8 @@ public sealed class OrderTests
             "USDJPY",
             OrderSide.Buy,
             200000m,
-            TimeInForce: TimeInForce.GTC);
+            TimeInForce: TimeInForce.GTC,
+            CreatedAt: default);
 
         Assert.Equal(TimeInForce.GTC, order.TimeInForce);
     }
@@ -65,7 +68,8 @@ public sealed class OrderTests
             "CLIENT-001",
             "EURUSD",
             OrderSide.Buy,
-            100000m);
+            100000m,
+            CreatedAt: default);
 
         var modified = original with { Qty = 150000m };
 

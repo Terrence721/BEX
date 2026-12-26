@@ -1,4 +1,3 @@
-using System.Text.Json.Serialization;
 using BEX.OMS.Api;
 using BEX.OMS.Application;
 using BEX.OMS.Domain;
@@ -9,9 +8,15 @@ builder.AddServiceDefaults();
 
 // Enums travel as strings ("Buy"/"Filled") on the wire, not numbers — System.Text.Json's
 // default would bind/serialize them as 0/1, which is not the API surface partners or the
-// internal workbench would program against.
-builder.Services.Configure<Microsoft.AspNetCore.Http.Json.JsonOptions>(options =>
-    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+// internal workbench would program against. The converter lives on the OMS enums themselves
+// ([JsonConverter] on OrderSide/OrderStatus/...) rather than in global JsonOptions, so the
+// string binding is scoped to just these enums instead of every type the host serializes.
+//
+// (Separate, already-fixed OpenAPI note: /openapi/v1.json used to 500 because the Order
+// record's `DateTimeOffset CreatedAt = default` parameter default made STJ's
+// JsonSchemaExporter throw — it serializes primary-constructor parameter defaults into the
+// schema and cannot round-trip default(DateTimeOffset). CreatedAt is now a required
+// positional argument, so the OpenAPI document exports cleanly.)
 
 // OpenAPI document at /openapi/v1.json (from the Microsoft.AspNetCore.OpenApi package).
 // A Swagger UI surface can be enabled later by adding the Microsoft.AspNetCore.SwaggerUI

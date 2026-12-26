@@ -76,7 +76,7 @@ public class OrderFlowTests
         Assert.Null(plan.RejectionReason);
 
         // 3. The OMS records the order and emits a New execution report.
-        var omsOrder = new BEX.OMS.Domain.Order("order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m);
+        var omsOrder = new BEX.OMS.Domain.Order("order-1", "client-1", "EURUSD", BEX.OMS.Domain.OrderSide.Buy, 1_000_000m, CreatedAt: default);
         var report = await orders.SubmitOrderAsync(omsOrder, TestContext.Current.CancellationToken);
         Assert.Equal(OrderStatus.New, report.Status);
         Assert.Equal("order-1", report.OrderId);

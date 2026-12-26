@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace BEX.OMS.Domain;
 
 /// <summary>
@@ -9,11 +11,16 @@ public sealed record Order(
     string InstrumentId,
     OrderSide Side,
     decimal Qty,
+    // No `= default` parameter default: a non-nullable DateTimeOffset default of
+    // `default` makes System.Text.Json's JsonSchemaExporter (OpenAPI export) throw
+    // "The JSON value could not be converted to System.DateTimeOffset" when serializing
+    // the default value to the schema. Callers that want the auto-stamp omit nothing —
+    // they pass `default` explicitly, which the init property below stamps to UtcNow.
+    DateTimeOffset CreatedAt,
     OrderType Type = OrderType.Market,
     decimal? LimitPrice = null,
     TimeInForce TimeInForce = TimeInForce.Day,
-    OrderStatus Status = OrderStatus.New,
-    DateTimeOffset CreatedAt = default)
+    OrderStatus Status = OrderStatus.New)
 {
     /// <summary>
     /// Stamped with the current UTC time when the caller does not supply one, so an order
@@ -25,6 +32,7 @@ public sealed record Order(
 /// <summary>
 /// FIX message types used in the OMS for third-party connectivity.
 /// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum FixMessageType
 {
     OrderSingle = 1,
@@ -38,6 +46,7 @@ public enum FixMessageType
 /// <summary>
 /// Order side (buy or sell).
 /// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum OrderSide
 {
     Buy,
@@ -47,6 +56,7 @@ public enum OrderSide
 /// <summary>
 /// Order type (market or limit).
 /// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum OrderType
 {
     Market,
@@ -56,6 +66,7 @@ public enum OrderType
 /// <summary>
 /// Time-in-force for the order.
 /// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TimeInForce
 {
     Day,

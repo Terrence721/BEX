@@ -69,7 +69,7 @@ public class AnalyticsStreamingTests
         var orders = new OrderService(orderRepo, reportRepo, publisher);
 
         // cspell:ignore EURUSD
-        var order = new Order("order-1", "client-1", "EURUSD", OrderSide.Buy, 100m);
+        var order = new Order("order-1", "client-1", "EURUSD", OrderSide.Buy, 100m, CreatedAt: default);
 
         await orders.SubmitOrderAsync(order, TestContext.Current.CancellationToken);
         await orders.ReplaceOrderAsync("order-1", 200m, 1.08m, TestContext.Current.CancellationToken);
@@ -97,7 +97,7 @@ public class AnalyticsStreamingTests
         var orders = new OrderService(orderRepo, reportRepo);
 
         // cspell:ignore GBPUSD
-        var order = new Order("order-2", "client-2", "GBPUSD", OrderSide.Sell, 50m);
+        var order = new Order("order-2", "client-2", "GBPUSD", OrderSide.Sell, 50m, CreatedAt: default);
         await orders.SubmitOrderAsync(order, TestContext.Current.CancellationToken);
 
         Assert.NotNull(orderRepo.GetById("order-2"));
