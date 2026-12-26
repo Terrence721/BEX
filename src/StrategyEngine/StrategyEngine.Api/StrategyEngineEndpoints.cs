@@ -18,7 +18,9 @@ public static class StrategyEngineEndpoints
             // Cache for new-connection catch-up and broadcast to connected workbench clients
             PriceHub.CacheTick(tick);
             _ = hubContext.Clients.All.SendAsync("receivePrice", tick.InstrumentId, tick.Bid, tick.Offer, tick.Timestamp.ToString());
-            return Results.Accepted();
+            // Accepted with the tick that was applied, so the caller can confirm what the feed took
+            // (an empty 202 gave the workbench nothing to show).
+            return Results.Accepted($"api/strategy-engine/market-data/{tick.InstrumentId}", new TickAckDto(tick.InstrumentId, tick.Bid, tick.Offer, tick.Timestamp));
         })
         .WithName("PostMarketData");
 
@@ -61,6 +63,8 @@ public static class StrategyEngineEndpoints
     }
 
     public sealed record TickDto(string InstrumentId, decimal Bid, decimal Offer);
+
+    public sealed record TickAckDto(string InstrumentId, decimal Bid, decimal Offer, DateTimeOffset Timestamp);
 
     public sealed record QuoteRequestDto(string ClientId, string InstrumentClass, string InstrumentId, decimal RequestedSize);
 
