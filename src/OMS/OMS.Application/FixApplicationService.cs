@@ -43,7 +43,8 @@ public sealed class FixApplicationService : IFixApplicationService
             Qty: message.Qty.Value,
             Type: message.OrderType ?? OrderType.Market,
             LimitPrice: message.LimitPrice,
-            TimeInForce: message.TimeInForce ?? TimeInForce.Day);
+            TimeInForce: message.TimeInForce ?? TimeInForce.Day,
+            CreatedAt: default);
 
         await _fixMessageRepo.SaveAsync(message, cancellationToken);
 

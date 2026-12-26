@@ -16,11 +16,11 @@ public static class OmsEndpoints
                 dto.InstrumentId,
                 dto.Side,
                 dto.Qty,
+                DateTimeOffset.UtcNow,
                 dto.Type,
                 dto.LimitPrice,
                 dto.TimeInForce,
-                OrderStatus.New,
-                DateTimeOffset.UtcNow);
+                OrderStatus.New);
 
             var report = await orderService.SubmitOrderAsync(order);
             return Results.Ok(report);

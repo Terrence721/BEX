@@ -1,8 +1,11 @@
+using System.Text.Json.Serialization;
+
 namespace BEX.OMS.Domain;
 
 /// <summary>
 /// Order lifecycle status.
 /// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum OrderStatus
 {
     New,
@@ -20,6 +23,7 @@ public enum OrderStatus
 /// <summary>
 /// Client classification for regulatory and tiering purposes.
 /// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter))]
 public enum ClientType
 {
     /// <summary>
