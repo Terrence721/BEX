@@ -2,7 +2,7 @@
 // BEX Workbench — Phase 9 React + TanStack Query shell
 // Navigates all 8 bounded contexts via /api proxies to Aspire services.
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import {
   QueryClient, QueryClientProvider,
   useQuery, useMutation,
@@ -167,6 +167,32 @@ function useExecutionPlan(orderId: string) {
     queryKey: strategyEngineKeys.executions(),
     queryFn: () => strategyEngine.getExecutionPlan(orderId),
     staleTime: 30_000,
+  })
+}
+
+// ---- StrategyEngine mutations ----
+function usePostMarketDataMutation() {
+  return useMutation({
+    mutationFn: (tick: Parameters<typeof strategyEngine.postMarketData>[0]) => strategyEngine.postMarketData(tick),
+    onSuccess: () => {
+      // a fresh tick changes the price the plan is executed at, so re-render the plan
+      queryClient.invalidateQueries({ queryKey: strategyEngineKeys.executions() })
+    },
+  })
+}
+
+function useRequestQuoteMutation() {
+  return useMutation({
+    mutationFn: (body: Parameters<typeof strategyEngine.requestQuote>[0]) => strategyEngine.requestQuote(body),
+  })
+}
+
+function usePlaceExecutionMutation() {
+  return useMutation({
+    mutationFn: (body: Parameters<typeof strategyEngine.placeExecution>[0]) => strategyEngine.placeExecution(body),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: strategyEngineKeys.executions() })
+    },
   })
 }
 
@@ -650,14 +676,30 @@ function TcaScreen() {
 
 function StrategyScreen() {
   const { data: plan, isLoading: strategyLoading } = useExecutionPlan('ord-001')
+  const { mutate: postMarketData, isPending: posting } = usePostMarketDataMutation()
+  const { mutate: requestQuote, isPending: quoting } = useRequestQuoteMutation()
+  const { mutate: placeExecution, isPending: placing } = usePlaceExecutionMutation()
 
   return (
     <section aria-label="StrategyEngine">
       <h2>StrategyEngine</h2>
       <div className="controls">
-        <button onClick={() => { /* postMarketDataMutation(...) */ }}>Post Market Data</button>
-        <button onClick={() => { /* requestQuoteMutation(...) */ }}>Request Quote</button>
-        <button onClick={() => { /* placeExecutionMutation(...) */ }}>Place Execution</button>
+        {/* cspell:ignore GBPUSD */}
+        <button onClick={() => postMarketData({ instrumentId: 'GBPUSD', bid: 1.2345, offer: 1.2346 })} disabled={posting}>
+          Post Market Data
+        </button>
+        <button
+          onClick={() => requestQuote({ clientId: 'client-1', instrumentClass: 'Spot', instrumentId: 'GBPUSD', requestedSize: 100000 })}
+          disabled={quoting}
+        >
+          Request Quote
+        </button>
+        <button
+          onClick={() => placeExecution({ clientId: 'client-1', instrumentClass: 'Futures', order: { orderId: `ord-${Date.now()}`, instrumentId: 'GBPUSD', side: 'Buy', qty: 250 } })}
+          disabled={placing}
+        >
+          Place Execution
+        </button>
       </div>
       {strategyLoading && <p>Loading…</p>}
       {plan && (
@@ -673,15 +715,49 @@ function StrategyScreen() {
   )
 }
 
+// ---- Backend health: poll one lightweight endpoint; show a reconnecting banner when down ----
+// The dev proxy returns 502 (or a network error) to every /api route while the Aspire
+// services are stopped, which every screen's poll surfaces as an error. Rather than each
+// screen spewing its own "No X found" plus console noise, we probe once and banner it.
+function useBackendOnline(): boolean {
+  const [online, setOnline] = useState(true)
+  useEffect(() => {
+    let cancelled = false
+    const check = async () => {
+      let ok = false
+      try {
+        const res = await fetch('/api/oms/clients', { method: 'GET' })
+        ok = res.ok
+      } catch {
+        ok = false
+      }
+      if (!cancelled) setOnline(ok)
+    }
+    check()
+    const id = setInterval(check, 3000)
+    return () => {
+      cancelled = true
+      clearInterval(id)
+    }
+  }, [])
+  return online
+}
+
 // ---- Main App ----
 type TabId = 'oms' | 'risk' | 'compliance' | 'pricing' | 'reference' | 'settlement' | 'tca' | 'strategy'
 
 export default function App() {
   const [tab, setTab] = useState<TabId>('oms')
+  const backendOnline = useBackendOnline()
   return (
     <QueryClientProvider client={queryClient}>
       <div className="workbench">
         <style>{styles}</style>
+        {!backendOnline && (
+          <div className="backend-offline" role="status">
+            Backend reconnecting — API services are temporarily unavailable. Data on each screen is stale until they return.
+          </div>
+        )}
         <header>
           <h1>BEX Workbench</h1>
           <p>Internal trading &amp; strategy-management surface — blotter, risk, compliance, TCA, settlement, reference data, pricing, strategy.</p>
@@ -737,6 +813,15 @@ body {
   max-width: 1100px;
   margin: 0 auto;
   padding: 1.5rem;
+}
+
+.backend-offline {
+  margin: -1.5rem -1.5rem 1rem;
+  padding: 0.6rem 1.5rem;
+  background: #3a2d12;
+  color: #f0c000;
+  border-bottom: 1px solid #5a4510;
+  font-weight: 600;
 }
 
 header h1 { margin: 0 0 0.25rem; font-size: 1.4rem; }
