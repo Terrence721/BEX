@@ -7,6 +7,7 @@ import {
   QueryClient, QueryClientProvider,
   useQuery, useMutation,
 } from '@tanstack/react-query'
+import type { OrderSide } from './api'
 import {
   oms,
   risk,
@@ -16,69 +17,21 @@ import {
   settlement,
   tca,
   strategyEngine,
+  // Query keys live with the API client so the cache key a query registers under
+  // is the same literal its mutation invalidates. Duplicated key objects here are
+  // what let 'Load Currencies' and the OMS refresh buttons silently no-op.
+  omsKeys,
+  riskKeys,
+  complianceKeys,
+  pricingKeys,
+  referenceDataKeys as refDataKeys,
+  settlementKeys,
+  tcaKeys,
+  strategyEngineKeys,
 } from './api'
 
 // ---- TanStack Query client ----
 const queryClient = new QueryClient()
-
-// ---- Per-context TanStack Query definitions ---
-
-// OMS queries
-const omsKeys = {
-  all: ['oms'] as const,
-  orders: (clientId?: string) => [' oms', 'orders', clientId] as const,
-  order: (orderId: string) => [' oms', orderId],
-  clients: (type?: string) => [' oms', 'clients', type],
-}
-
-// Risk queries
-const riskKeys = {
-  all: ['risk'] as const,
-  checks: (orderId: string) => [' risk', 'checks', orderId],
-  check: (breachId: string) => [' risk', 'check', breachId],
-  limits: (clientId?: string, instrumentId?: string) => [' risk', 'limits', clientId, instrumentId],
-  breaches: (clientId?: string) => [' risk', 'breaches', clientId],
-  breach: (breachId: string) => [' risk', 'breach', breachId],
-}
-
-// Compliance queries
-const complianceKeys = {
-  all: [' compliance'] as const,
-  alerts: () => [' compliance', 'alerts'],
-  clientAlerts: (clientId: string) => [' compliance', 'clientAlerts', clientId],
-  severityAlerts: (severity: string) => [' compliance', 'severityAlerts', severity],
-}
-
-// ReferenceData queries
-const refDataKeys = {
-  all: [' referenceData'] as const,
-  currencies: () => [' referenceData', 'currencies'],
-  countries: () => [' referenceData', 'countries'],
-  instruments: () => [' referenceData', 'instruments'],
-  holidayCalendars: () => [' referenceData', 'holidayCalendars'],
-}
-
-// Settlement queries
-const settlementKeys = {
-  all: [' settlement'] as const,
-  instructions: (clientId?: string) => [' settlement', 'instructions', clientId],
-  instruction: (settlementId: string) => [' settlement', 'instruction', settlementId],
-}
-
-// TCA queries
-const tcaKeys = {
-  all: [' tca'] as const,
-  byClient: (clientId: string) => [' tca', 'byClient', clientId],
-  summary: (clientId: string) => [' tca', 'summary', clientId],
-}
-
-// StrategyEngine queries
-const strategyEngineKeys = {
-  all: [' strategyEngine'] as const,
-  marketData: [],
-  quotes: [],
-  executions: () => [' strategyEngine', 'executions'] as const,
-}
 
 // ---- OMS useQueries ----
 function useOmsOrders(clientId?: string) {
@@ -128,7 +81,7 @@ function useComplianceAlerts() {
 // ---- Pricing useQueries ----
 function useQuotesByModel(model: string) {
   return useQuery({
-    queryKey: [' pricing', 'model', model],
+    queryKey: pricingKeys.quotesByModel(model as any),
     queryFn: () => pricing.getQuotesByModel(model as any),
     staleTime: 30_000,
   })
@@ -248,7 +201,7 @@ function useComputeQuoteMutation() {
   return useMutation({
     mutationFn: (body: Parameters<typeof pricing.computeQuote>[0]) => pricing.computeQuote(body),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [' pricing', 'model'] })
+      queryClient.invalidateQueries({ queryKey: pricingKeys.all })
     },
   })
 }
@@ -537,13 +490,15 @@ function PricingScreen() {
 }
 
 function ReferenceDataScreen() {
-  const { data: currencies, isLoading: refDataLoading, refetch } = useCurrencies()
+  const { data: currencies, isLoading: refDataLoading, isRefetching, refetch } = useCurrencies()
 
   return (
     <section aria-label="Reference Data">
       <h2>Reference Data</h2>
       <div className="controls">
-        <button onClick={() => refetch()}>Load Currencies</button>
+        <button onClick={() => refetch()} disabled={isRefetching}>
+          {isRefetching ? 'Refreshing…' : 'Load Currencies'}
+        </button>
       </div>
       {refDataLoading && <p>Loading…</p>}
       {currencies && currencies.length > 0 ? (
@@ -562,6 +517,9 @@ function ReferenceDataScreen() {
           </tbody>
         </table>
       ) : <p>No currencies loaded.</p>}
+      {!refDataLoading && !isRefetching && currencies && currencies.length > 0 && (
+        <p className="feedback-good" role="status">{currencies.length} currencies loaded.</p>
+      )}
     </section>
   )
 }
@@ -676,31 +634,109 @@ function TcaScreen() {
 
 function StrategyScreen() {
   const { data: plan, isLoading: strategyLoading } = useExecutionPlan('ord-001')
-  const { mutate: postMarketData, isPending: posting } = usePostMarketDataMutation()
-  const { mutate: requestQuote, isPending: quoting } = useRequestQuoteMutation()
-  const { mutate: placeExecution, isPending: placing } = usePlaceExecutionMutation()
+  const { mutate: postMarketData, isPending: posting, data: ack, error: marketDataError } = usePostMarketDataMutation()
+  const { mutate: requestQuote, isPending: quoting, data: quote, error: quoteError } = useRequestQuoteMutation()
+  const { mutate: placeExecution, isPending: placing, data: executionPlan, error: executionError } = usePlaceExecutionMutation()
 
   return (
     <section aria-label="StrategyEngine">
       <h2>StrategyEngine</h2>
+      {/* Market-data feed: post a tick into the price provider. The default bid/offer is well
+          off the seeded 1.2345/1.2346 so the invalidated plan visibly re-prices. */}
+      <h3>Market Data</h3>
       <div className="controls">
         {/* cspell:ignore GBPUSD */}
-        <button onClick={() => postMarketData({ instrumentId: 'GBPUSD', bid: 1.2345, offer: 1.2346 })} disabled={posting}>
+        <label>Instrument <input defaultValue="GBPUSD" /></label>
+        <label>Bid <input defaultValue="1.2500" /></label>
+        <label>Offer <input defaultValue="1.2501" /></label>
+        <button
+          onClick={(e) => {
+            const row = e.currentTarget.parentElement!
+            const instrument = (row.querySelector('input')!.value) || 'GBPUSD'
+            const bid = Number((row.querySelectorAll('input')[1] as HTMLInputElement).value) || 0
+            const offer = Number((row.querySelectorAll('input')[2] as HTMLInputElement).value) || 0
+            postMarketData({ instrumentId: instrument, bid, offer })
+          }}
+          disabled={posting}
+        >
           Post Market Data
         </button>
+      </div>
+      {marketDataError && <p className="feedback-error" role="alert">{marketDataError.message}</p>}
+      {ack && !marketDataError && (
+        <p className="feedback-good">
+          Posted tick for {ack.instrumentId} @ {ack.bid}/{ack.offer}.
+        </p>
+      )}
+
+      <h3>Quote</h3>
+      <div className="controls">
+        {/* cspell:ignore GBPUSD */}
+        <label>ClientId <input defaultValue="client-1" /></label>
+        <label>Instrument Class <select defaultValue="Spot"><option value="Spot">Spot</option><option value="Futures">Futures</option></select></label>
+        <label>Instrument <input defaultValue="GBPUSD" /></label>
+        <label>Requested Size <input defaultValue="100000" /></label>
         <button
-          onClick={() => requestQuote({ clientId: 'client-1', instrumentClass: 'Spot', instrumentId: 'GBPUSD', requestedSize: 100000 })}
+          onClick={(e) => {
+            const row = e.currentTarget.parentElement!
+            const inputs = row.querySelectorAll('input')
+            const select = row.querySelector('select') as HTMLSelectElement
+            requestQuote({
+              clientId: inputs[0].value || 'client-1',
+              instrumentClass: select.value,
+              instrumentId: inputs[1].value || 'GBPUSD',
+              requestedSize: Number(inputs[2].value) || 0,
+            })
+          }}
           disabled={quoting}
         >
           Request Quote
         </button>
+      </div>
+      {quoteError && <p className="feedback-error" role="alert">{quoteError.message}</p>}
+      {quote && !quoteError && (
+        <p className="feedback-good">
+          Quote {quote.instrumentId}: bid {quote.bid} / offer {quote.offer}.
+        </p>
+      )}
+
+      <h3>Execution</h3>
+      <div className="controls">
+        {/* cspell:ignore GBPUSD */}
+        <label>ClientId <input defaultValue="client-1" /></label>
+        <label>Instrument Class <select defaultValue="Futures"><option value="Spot">Spot</option><option value="Futures">Futures</option></select></label>
+        <label>Instrument <input defaultValue="GBPUSD" /></label>
+        <label>Side <select defaultValue="Buy"><option value="Buy">Buy</option><option value="Sell">Sell</option></select></label>
+        <label>Qty <input defaultValue="250" /></label>
         <button
-          onClick={() => placeExecution({ clientId: 'client-1', instrumentClass: 'Futures', order: { orderId: `ord-${Date.now()}`, instrumentId: 'GBPUSD', side: 'Buy', qty: 250 } })}
+          onClick={(e) => {
+            const row = e.currentTarget.parentElement!
+            const inputs = row.querySelectorAll('input')
+            const selects = row.querySelectorAll('select')
+            placeExecution({
+              clientId: inputs[0].value || 'client-1',
+              instrumentClass: (selects[0] as HTMLSelectElement).value,
+              order: {
+                orderId: `ord-${Date.now()}`,
+                instrumentId: inputs[1].value || 'GBPUSD',
+                side: (selects[1] as HTMLSelectElement).value as OrderSide,
+                qty: Number(inputs[2].value) || 0,
+              },
+            })
+          }}
           disabled={placing}
         >
           Place Execution
         </button>
       </div>
+      {executionError && <p className="feedback-error" role="alert">{executionError.message}</p>}
+      {executionPlan && !executionError && (
+        <p className="feedback-good">
+          Executed {executionPlan.executedQty} @ {executionPlan.executedPrice ?? '—'} ({executionPlan.status}).
+        </p>
+      )}
+
+      <h3>Plan (ord-001)</h3>
       {strategyLoading && <p>Loading…</p>}
       {plan && (
         <>
@@ -726,7 +762,9 @@ function useBackendOnline(): boolean {
     const check = async () => {
       let ok = false
       try {
-        const res = await fetch('/api/oms/clients', { method: 'GET' })
+        // The /api/oms/clients handler requires a ClientType query param (returns 400 without it),
+        // so probe with one — it 200s (possibly empty) whenever the OMS API is up.
+        const res = await fetch('/api/oms/clients?type=Retail', { method: 'GET' })
         ok = res.ok
       } catch {
         ok = false
