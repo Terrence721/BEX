@@ -53,6 +53,7 @@ public sealed class MissingMigrationFileException : Exception
 /// </summary>
 public sealed class SchemaMigrator
 {
+    // cspell:ignore NVARCHAR DATETIMEOFFSET SYSDATETIMEOFFSET
     private const string EnsureTableSql =
         """
         IF OBJECT_ID('dbo.SchemaMigrations', 'U') IS NULL
