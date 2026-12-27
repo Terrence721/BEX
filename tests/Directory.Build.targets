@@ -25,7 +25,10 @@
   <Target Name="StopAspireBeforeBuildingTestReferences"
           BeforeTargets="Build"
           Condition="'$(SkipTestsAspireStop)' != 'true' AND '$(DesignTimeBuild)' != 'true' AND '$(BuildingInsideVisualStudio)' != 'true' AND Exists('$(MSBuildProjectDirectory)\..\..\scripts\stop-aspire.ps1')">
-    <Exec Command="$(WINDIR)\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -File $(MSBuildProjectDirectory)\..\..\scripts\stop-aspire.ps1" />
+    <Exec Condition="'$(OS)' == 'Windows_NT'"
+          Command="powershell.exe -NoProfile -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\stop-aspire.ps1&quot;" />
+    <Exec Condition="'$(OS)' != 'Windows_NT'"
+          Command="if command -v pwsh &gt;/dev/null 2&gt;&amp;1; then pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/stop-aspire.ps1&quot;; else echo &quot;pwsh is unavailable; skipping optional Aspire stop.&quot;; fi" />
   </Target>
 
 </Project>
