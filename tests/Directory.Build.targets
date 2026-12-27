@@ -1,0 +1,34 @@
+<Project>
+
+  <!--
+    Auto-stop the Aspire stack before the test suite builds.
+
+    Why this lives here:
+      C# Dev Kit's Test Explorer "run tests" first BUILDS the test projects (the MSBuild
+      step that fails on the locked src/ bin\ outputs — MSB3027/3021/3026 — cascading
+      into every test reporting failed). There is no native "pre-test command" in Dev
+      Kit, so we hook the MSBuild target that Dev Kit's pre-test build always runs:
+      BeforeTargets="Build".
+
+    Scope:
+      This file is imported only by projects under tests/ (the 16 xUnit test projects),
+      never by src/ projects. The DesignTimeBuild / BuildingInsideVisualStudio guards mean
+      it fires on real builds only, not on everyday IntelliSense / design-time builds —
+      a stack you have running while coding is left alone.
+
+    Idempotency + safety:
+      - The script stops nothing when the stack is already down and exits 0.
+      - It only targets the BEX Aspire process names; it never touches other processes.
+      - It is skipped when scripts/stop-aspire.ps1 is absent, or when you set
+        <SkipTestsAspireStop>true</SkipTestsAspireStop> on the build (or /p:SkipTestsAspireStop=true).
+  -->
+  <Target Name="StopAspireBeforeBuildingTestReferences"
+          BeforeTargets="Build"
+          Condition="'$(SkipTestsAspireStop)' != 'true' AND '$(DesignTimeBuild)' != 'true' AND '$(BuildingInsideVisualStudio)' != 'true' AND Exists('$(MSBuildProjectDirectory)\..\..\scripts\stop-aspire.ps1')">
+    <Exec Condition="'$(OS)' == 'Windows_NT'"
+          Command="powershell.exe -NoProfile -File &quot;$(MSBuildProjectDirectory)\..\..\scripts\stop-aspire.ps1&quot;" />
+    <Exec Condition="'$(OS)' != 'Windows_NT'"
+          Command="if command -v pwsh &gt;/dev/null 2&gt;&amp;1; then pwsh -NoProfile -File &quot;$(MSBuildProjectDirectory)/../../scripts/stop-aspire.ps1&quot;; else echo &quot;pwsh is unavailable; skipping optional Aspire stop.&quot;; fi" />
+  </Target>
+
+</Project>
