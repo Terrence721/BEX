@@ -89,7 +89,9 @@ public sealed class FrankfurterFxRateProvider : IFxRateProvider
         var query = string.Join(",", quoteCurrencies);
         var requestUri = new Uri($"{apiBase}/latest?base={Uri.EscapeDataString(baseCurrency)}&symbols={Uri.EscapeDataString(query)}");
 
-        _logger.LogInformation("Fetching reference FX rates from {ApiBase} (base {Base}, quotes {Quotes})", apiBase, baseCurrency, query);
+        var safeBaseCurrency = SanitizeForLog(baseCurrency);
+        var safeQuery = SanitizeForLog(query);
+        _logger.LogInformation("Fetching reference FX rates from {ApiBase} (base {Base}, quotes {Quotes})", apiBase, safeBaseCurrency, safeQuery);
 
         var response = await _httpClient.GetAsync(requestUri, cancellationToken);
         response.EnsureSuccessStatusCode();
@@ -114,6 +116,11 @@ public sealed class FrankfurterFxRateProvider : IFxRateProvider
         }
 
         return new FxReferenceRates(baseCurrency.ToUpperInvariant(), payload.Date, rates, fetchedAt);
+    }
+
+    private static string SanitizeForLog(string value)
+    {
+        return value.Replace("\r", string.Empty).Replace("\n", string.Empty);
     }
 
     /// <summary>
