@@ -223,6 +223,13 @@ export interface PricingQuote {
   quotedAt: string;
 }
 
+export interface FxReferenceRates {
+  baseCurrency: string;
+  rateDate: string;
+  rates: Record<string, number>;
+  fetchedAtUtc: string;
+}
+
 // ---- ReferenceData ----
 export type InstrumentType =
   | 'FxSpot'

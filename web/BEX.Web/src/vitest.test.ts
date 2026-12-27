@@ -1,8 +1,6 @@
-/// <reference types="vitest" />
-
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import { apiFetch, omsKeys, referenceDataKeys, strategyEngineKeys } from './api'
-import type { TickAckDto } from './types'
+import { apiFetch, omsKeys, referenceDataKeys, strategyEngineKeys, pricing, pricingKeys } from './api'
+import type { TickAckDto, FxReferenceRates } from './types'
 
 // Test 1: apiFetch body-less-success tolerance
 // When the API returns 204 No Content or a 2xx with empty body,
@@ -15,6 +13,7 @@ describe('apiFetch body-less-success tolerance', () => {
   })
 
   afterEach(() => {
+    // cspell:disable-next-line -- Vitest API name
     vi.unstubAllGlobals()
   })
 
@@ -33,10 +32,12 @@ describe('apiFetch body-less-success tolerance', () => {
     ;(fetch as any).mockResolvedValueOnce({
       ok: true,
       status: 200,
+      // cspell:disable-next-line -- ticker symbol
       text: async () => JSON.stringify({ instrumentId: 'GBPUSD', bid: 1.25, offer: 1.2501, timestamp: '2026-12-26T19:17:54.5680884+00:00' }),
     } as Response)
 
     const result = await apiFetch<{ instrumentId: string; bid: number; offer: number; timestamp: string }>('/test-endpoint', { method: 'GET' })
+    // cspell:disable-next-line -- ticker symbol
     expect(result).toEqual({ instrumentId: 'GBPUSD', bid: 1.25, offer: 1.2501, timestamp: '2026-12-26T19:17:54.5680884+00:00' })
   })
 
@@ -60,6 +61,7 @@ describe('TickAckDto typing integrity', () => {
   it('matches the TS interface shape', () => {
     // Simulate the deserialized shape from the API
     const apiResponse: TickAckDto = {
+      // cspell:disable-next-line -- ticker symbol
       instrumentId: 'GBPUSD',
       bid: 1.25,
       offer: 1.2501,
@@ -71,6 +73,7 @@ describe('TickAckDto typing integrity', () => {
     expect(apiResponse.bid).toBeTypeOf('number')
     expect(apiResponse.offer).toBeTypeOf('number')
     expect(apiResponse.timestamp).toBeTypeOf('string')
+    // cspell:disable-next-line -- ticker symbol
     expect(apiResponse.instrumentId).toBe('GBPUSD')
     expect(apiResponse.bid).toBe(1.25)
     expect(apiResponse.offer).toBe(1.2501)
@@ -78,6 +81,7 @@ describe('TickAckDto typing integrity', () => {
 
   it('timestamp is an ISO string from the API', () => {
     const tickAck = {
+      // cspell:disable-next-line -- ticker symbol
       instrumentId: 'EURUSD',
       bid: 1.08,
       offer: 1.0801,
@@ -152,5 +156,62 @@ describe('OMS client probe query param', () => {
     await expect(apiFetch<[]>('/api/oms/clients', {
       method: 'GET',
     })).rejects.toThrow('HTTP 400')
+  })
+})
+
+// Test 5: Live base-rate ticker client
+// pricing.getFxRates builds the /api/pricing/fx/latest query with repeated
+// quoteCurrencies params (Minimal API string[] binding) and parses the
+// FxReferenceRates payload; pricingKeys.fxRates must stay cache-stable.
+
+describe('pricing FX rates client', () => {
+  it('getFxRates requests /api/pricing/fx/latest with repeated quoteCurrencies', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({
+        baseCurrency: 'USD',
+        rateDate: '2026-12-25',
+        rates: { EUR: 0.85134, GBP: 0.73921 },
+        fetchedAtUtc: '2026-12-25T00:00:00+00:00',
+      }),
+    } as Response)
+    vi.stubGlobal('fetch', fetchMock)
+
+    const result: FxReferenceRates = await pricing.getFxRates('USD', ['EUR', 'GBP'])
+    expect(result).toEqual({
+      baseCurrency: 'USD',
+      rateDate: '2026-12-25',
+      rates: { EUR: 0.85134, GBP: 0.73921 },
+      fetchedAtUtc: '2026-12-25T00:00:00+00:00',
+    })
+
+    const url = fetchMock.mock.calls[0]![0] as string
+    expect(url).toContain('/api/pricing/fx/latest')
+    expect(url).toContain('baseCurrency=USD')
+    expect(url.includes('quoteCurrencies=EUR&quoteCurrencies=GBP')).toBe(true)
+
+    // cspell:disable-next-line -- Vitest API name
+    vi.unstubAllGlobals()
+  })
+
+  it('getFxRates throws on 400 from a bad base currency', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce({
+      ok: false,
+      status: 400,
+      json: async () => ({ error: "Base currency 'DOLLAR' is not a three-letter ISO-4217 code." }),
+    } as Response))
+
+    await expect(pricing.getFxRates('DOLLAR', ['EUR'])).rejects.toThrow('Base currency')
+
+    // cspell:disable-next-line -- Vitest API name
+    vi.unstubAllGlobals()
+  })
+
+  it('pricingKeys.fxRates is cache-stable and includes the currencies', () => {
+    const key = pricingKeys.fxRates('USD', ['EUR', 'GBP'])
+    expect(key).toEqual(['pricing', 'fxRates', 'USD', 'EUR', 'GBP'])
+    expect(pricingKeys.fxRates('USD', ['EUR', 'GBP'])).toEqual(key)
+    expect(pricingKeys.fxRates('EUR', ['USD'])).not.toEqual(key)
   })
 })

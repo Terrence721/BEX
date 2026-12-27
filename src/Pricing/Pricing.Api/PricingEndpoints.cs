@@ -71,6 +71,24 @@ public static class PricingEndpoints
         .Produces(StatusCodes.Status204NoContent)
         .Produces(StatusCodes.Status404NotFound);
 
+        // Latest reference FX rates for a base currency (no-key Frankfurter / ECB
+        // daily fixing). The workbench ticker polls this; base and quotes are
+        // three-letter ISO-4217 codes, and an invalid/missing base is a 400 via
+        // the host's domain-error mapping.
+        app.MapGet("/api/pricing/fx/latest", async (
+            string baseCurrency,
+            string[]? quoteCurrencies,
+            IFxRateService fxRateService) =>
+        {
+            var rates = await fxRateService.GetLatestRatesAsync(
+                baseCurrency,
+                quoteCurrencies ?? Array.Empty<string>());
+            return Results.Ok(rates);
+        })
+        .WithName("GetLatestFxRates")
+        .Produces<FxReferenceRates>(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status400BadRequest);
+
         return app;
     }
 
