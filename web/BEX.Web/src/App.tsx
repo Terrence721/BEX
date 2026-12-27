@@ -87,6 +87,17 @@ function useQuotesByModel(model: string) {
   })
 }
 
+// Live base-rate ticker: the Frankfurter/ECB daily fixing. Cheap + cached
+// server-side, so a 30s poll is fine; refetchOnWindowFocus keeps it fresh.
+function useFxRates(baseCurrency: string, quoteCurrencies: string[]) {
+  return useQuery({
+    queryKey: pricingKeys.fxRates(baseCurrency, quoteCurrencies),
+    queryFn: () => pricing.getFxRates(baseCurrency, quoteCurrencies),
+    refetchInterval: 30_000,
+    retry: 1,
+  })
+}
+
 // ---- ReferenceData useQueries ----
 function useCurrencies() {
   return useQuery({
@@ -441,6 +452,12 @@ function ComplianceScreen() {
 function PricingScreen() {
   const { data: quotes, isLoading: pricingLoading, refetch } = useQuotesByModel('BlackScholes')
   const { mutate: computeQuoteMutation } = useComputeQuoteMutation()
+  const {
+    data: fxRates,
+    isLoading: fxLoading,
+    error: fxError,
+    refetch: refetchFxRates,
+  } = useFxRates('USD', ['EUR', 'GBP', 'JPY', 'CHF'])
 
   return (
     <section aria-label="Pricing">
@@ -485,6 +502,34 @@ function PricingScreen() {
         </select></label>
         <button onClick={() => computeQuoteMutation({ instrumentId: 'EURUSD', spotPrice: 1.08, strikePrice: 1.1, volatility: 0.2, riskFreeRate: 0.05, timeToExpiry: 30, model: 'BlackScholes' })}>Compute</button>
       </div>
+      <hr />
+      <h3>Live Base Rates</h3>
+      <p className="muted">No-key Frankfurter / ECB daily fixing — auto-refreshes every 30s.</p>
+      <div className="controls">
+        <button onClick={() => refetchFxRates()}>Refresh</button>
+      </div>
+      {fxLoading && <p>Loading live rates…</p>}
+      {fxError && <p className="feedback-error" role="alert">Live rates unavailable: {String(fxError.message)}</p>}
+      {fxRates && (
+        <>
+          <p className="feedback-good" role="status">
+            {fxRates.baseCurrency} reference · {fxRates.rateDate} · fetched {new Date(fxRates.fetchedAtUtc).toLocaleTimeString()}
+          </p>
+          <table>
+            <thead>
+              <tr><th>Pair</th><th>Rate</th></tr>
+            </thead>
+            <tbody>
+              {Object.entries(fxRates.rates).map(([code, rate]) => (
+                <tr key={code}>
+                  <td>{fxRates.baseCurrency}{code}</td>
+                  <td>{rate}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
     </section>
   )
 }
@@ -889,6 +934,8 @@ tr.latest td { background: rgba(47, 129, 247, 0.15); }
 tr.critical td { background: rgba(248, 81, 73, 0.12); }
 
 .error { color: var(--bad); }
+
+.muted { margin: 0.25rem 0; color: var(--muted); }
 
 .feedback-error { margin: 0.25rem 0 0; color: var(--bad); }
 .feedback-good { margin: 0.25rem 0 0; color: var(--good); }

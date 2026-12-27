@@ -236,6 +236,62 @@ public class PricingApiEndpointTests : IClassFixture<PricingApiWebApplicationFac
         Assert.Contains(quotes!, q => q.InstrumentId == "PRICING_QUOTE7" && q.Model == PricingModel.Market);
     }
 
+    [Fact]
+    public async Task GetFxRatesEndpoint_ReturnsCannedRates()
+    {
+        // Act — lowercase inputs are normalized to uppercase ISO codes by the service
+        var response = await _client.GetAsync(
+            "/api/pricing/fx/latest?baseCurrency=usd&quoteCurrencies=eur&quoteCurrencies=gbp",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var rates = await response.Content.ReadFromJsonAsync<FxReferenceRates>(_jsonOptions, TestContext.Current.CancellationToken);
+        Assert.NotNull(rates);
+        Assert.Equal("USD", rates.BaseCurrency);
+        Assert.Equal(0.85134m, rates.Rates["EUR"]);
+        Assert.Equal(0.73921m, rates.Rates["GBP"]);
+        Assert.Equal(2, rates.Rates.Count);
+        Assert.False(DateTimeOffset.UtcNow - rates.FetchedAtUtc > TimeSpan.FromMinutes(5));
+        // The fake provider must have seen the normalized (uppercase) inputs.
+        Assert.Equal("USD", _factory.InMemoryFxRateProvider.LastBaseCurrency);
+        Assert.Equal(new[] { "EUR", "GBP" }, _factory.InMemoryFxRateProvider.LastQuoteCurrencies!.ToArray());
+    }
+
+    [Fact]
+    public async Task GetFxRatesEndpoint_MissingQuoteCurrencies_ReturnsBadRequest()
+    {
+        // Act — no quoteCurrencies at all: validation requires at least one
+        var response = await _client.GetAsync("/api/pricing/fx/latest?baseCurrency=USD", TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetFxRatesEndpoint_InvalidBaseCurrency_ReturnsBadRequest()
+    {
+        // Act — 'DOLLAR' is not a three-letter ISO-4217 code
+        var response = await _client.GetAsync(
+            "/api/pricing/fx/latest?baseCurrency=DOLLAR&quoteCurrencies=EUR",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetFxRatesEndpoint_UnknownBaseCurrency_ReturnsBadRequest()
+    {
+        // Act — CAD is not in the fake provider's canned table
+        var response = await _client.GetAsync(
+            "/api/pricing/fx/latest?baseCurrency=CAD&quoteCurrencies=USD",
+            TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     // ---- helpers ----
 
     private async Task<string> ComputeQuoteAsync(string instrumentId, decimal spotPrice, decimal strikePrice,
@@ -271,6 +327,7 @@ public class PricingApiEndpointTests : IClassFixture<PricingApiWebApplicationFac
 public class PricingApiWebApplicationFactory : WebApplicationFactory<PricingApiProgram::Program>
 {
     public InMemoryPricingQuoteRepository InMemoryQuoteRepository { get; } = new();
+    public InMemoryFxRateProvider InMemoryFxRateProvider { get; } = new();
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -285,6 +342,10 @@ public class PricingApiWebApplicationFactory : WebApplicationFactory<PricingApiP
             // Singleton so the in-memory data persists across the multiple
             // HTTP requests within one test (POST → GET).
             services.AddSingleton<IPricingQuoteRepository>(InMemoryQuoteRepository);
+
+            // Stand in for the no-key Frankfurter / ECB provider so the FX
+            // endpoint tests use canned rates and never hit the network.
+            services.AddSingleton<IFxRateProvider>(InMemoryFxRateProvider);
         });
     }
 }

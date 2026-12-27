@@ -20,11 +20,13 @@ public static class DependencyInjection
         // Infrastructure (repositories, external services)
         services.AddPricingInfrastructure(configuration);
 
-        // MediatR for CQRS — registers all handlers from the assembly
+        // CQRS — registers all handlers from the assembly
+        // cspell:ignore Mediat
         services.AddMediatR(cfg => cfg.RegisterServicesFromAssembly(typeof(DependencyInjection).Assembly));
 
         // Application use cases / handlers
         services.AddScoped<IPricingService, PricingService>();
+        services.AddScoped<IFxRateService, FxRateService>();
 
         return services;
     }

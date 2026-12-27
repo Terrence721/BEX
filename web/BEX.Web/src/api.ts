@@ -9,6 +9,7 @@ import type {
   Order,
   ComputeQuoteRequest,
   PricingQuote,
+  FxReferenceRates,
   RegisterCurrencyRequest,
   Currency,
   RegisterInstrumentRequest,
@@ -199,6 +200,12 @@ export const pricing = {
 
   deleteQuote: (quoteId: string) =>
     apiFetch<void>(`/api/pricing/quote/${quoteId}`, { method: 'DELETE' }),
+
+  getFxRates: (baseCurrency: string, quoteCurrencies: string[]) =>
+    apiFetch<FxReferenceRates>(
+      `/api/pricing/fx/latest?baseCurrency=${encodeURIComponent(baseCurrency)}` +
+        `&${quoteCurrencies.map((c) => `quoteCurrencies=${encodeURIComponent(c)}`).join('&')}`,
+    ),
 }
 
 // --- ReferenceData API ---
@@ -349,7 +356,7 @@ export type { ApiError }
 // Export per-context helpers for TanStack Query keys
 // The first segment of every key is the context name. TanStack matches prefixes
 // structurally, so a stray leading space (' oms' vs 'oms') makes an invalidate
-// miss every query under that context — the mutations succeed but nothing refetches.
+// miss every query under that context — the mutations succeed but nothing refreshes.
 export const omsKeys = {
   all: ['oms'] as const,
   orders: (clientId?: string) => ['oms', 'orders', clientId] as const,
@@ -376,6 +383,8 @@ export const pricingKeys = {
   all: ['pricing'] as const,
   quotesByModel: (model?: PricingModel) => ['pricing', 'model', model] as const,
   quotesByInstrument: (instrumentId?: string) => ['pricing', 'instrument', instrumentId] as const,
+  fxRates: (baseCurrency: string, quoteCurrencies: string[]) =>
+    ['pricing', 'fxRates', baseCurrency, ...quoteCurrencies] as const,
 }
 
 export const referenceDataKeys = {
