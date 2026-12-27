@@ -11,6 +11,9 @@ build/
 .env
 .env.local
 
+# Vitest coverage artifacts
+web/BEX.Web/coverage/
+
 # Terraform
 .terraform/
 # cspell:ignore tfstate tfvars
