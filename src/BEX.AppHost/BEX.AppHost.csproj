@@ -12,6 +12,14 @@
     <PackageReference Include="Aspire.Hosting.AppHost" Version="17.0.2" />
     <PackageReference Include="Aspire.Hosting.Dotnet" Version="17.0.2" />
     <PackageReference Include="Aspire.Hosting.SqlServer" Version="17.0.2" />
+    <!--
+      Transitive override: Aspire.Hosting.* 17.0.2 pulls YamlDotNet 18.1.0,
+      which carries GHSA-r5w3-c3gf-w53h (CVE-2026-142212, high — recursive
+      node hashing can cause stack exhaustion). NuGet flows the highest
+      requested version, so this direct reference bumps it to the patched 18.1.2.
+      Revisit once an Aspire release bundles a YamlDotNet >= 18.1.2 and drop it.
+    -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <ItemGroup>
