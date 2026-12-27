@@ -405,6 +405,13 @@ export interface TickDto {
   offer: number;
 }
 
+export interface TickAckDto {
+  instrumentId: string;
+  bid: number;
+  offer: number;
+  timestamp: string;
+}
+
 export interface QuoteRequestDto {
   clientId: string;
   instrumentClass: string;
