@@ -27,6 +27,7 @@ import type {
   QuoteRequestDto,
   Quote,
   ExecutionPlan,
+  TickAckDto,
   ApiError,
   OrderSide,
   ExecutionStatus,
@@ -48,13 +49,17 @@ import type {
 } from './types'
 
 // Base fetch helper
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, init)
   if (!res.ok) {
     const payload = (await res.json().catch(() => null)) as ApiError | null
     throw new Error(payload ? payload.error : `HTTP ${res.status}`)
   }
-  return res.json() as Promise<T>
+  // A success with no body (204, or a 2xx that returns nothing) is not an error: parsing it as
+  // JSON threw "Unexpected end of JSON input", which rejected the mutation with a fake failure.
+  const text = await res.text()
+  if (!text) return undefined as T
+  return JSON.parse(text) as T
 }
 
 // --- OMS API ---
@@ -314,7 +319,7 @@ export const tca = {
 
 export const strategyEngine = {
   postMarketData: (tick: { instrumentId: string; bid: number; offer: number }) =>
-    apiFetch<void>('/api/strategy-engine/market-data', {
+    apiFetch<TickAckDto>('/api/strategy-engine/market-data', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(tick),
@@ -342,53 +347,62 @@ export const strategyEngine = {
 export type { ApiError }
 
 // Export per-context helpers for TanStack Query keys
+// The first segment of every key is the context name. TanStack matches prefixes
+// structurally, so a stray leading space (' oms' vs 'oms') makes an invalidate
+// miss every query under that context — the mutations succeed but nothing refetches.
 export const omsKeys = {
   all: ['oms'] as const,
-  orders: (...params: Parameters<typeof oms.getClientOrders>) => [' oms', ...params],
-  order: (orderId: string) => [' order', orderId],
-  clients: (...params: Parameters<typeof oms.getClientsByType>) => ['clients', ...params],
+  orders: (clientId?: string) => ['oms', 'orders', clientId] as const,
+  order: (orderId: string) => ['oms', 'order', orderId] as const,
+  clients: (type?: ClientType) => ['oms', 'clients', type] as const,
 }
 
 export const riskKeys = {
   all: ['risk'] as const,
-  checks: (...params: Parameters<typeof risk.getChecksByOrder>) => ['checks', ...params],
-  breach: (breachId: string) => ['breach', breachId],
-  limits: (...params: Parameters<typeof risk.getClientLimits>) => ['limits', ...params],
-  breaches: (...params: Parameters<typeof risk.getUnacknowledgedBreaches>) => ['breaches', ...params],
+  checks: (orderId?: string) => ['risk', 'checks', orderId] as const,
+  limits: (clientId?: string, instrumentId?: string) => ['risk', 'limits', clientId, instrumentId] as const,
+  breaches: (clientId?: string) => ['risk', 'breaches', clientId] as const,
+  breach: (breachId: string) => ['risk', 'breach', breachId] as const,
 }
 
 export const complianceKeys = {
   all: ['compliance'] as const,
-  alerts: (...params: Parameters<typeof compliance.getUnacknowledgedAlerts>) => ['alerts', ...params],
-  clientAlerts: (clientId: string) => ['clientAlerts', clientId],
-  severityAlerts: (severity: RiskSeverity) => ['severityAlerts', severity],
+  alerts: () => ['compliance', 'alerts'] as const,
+  clientAlerts: (clientId: string) => ['compliance', 'clientAlerts', clientId] as const,
+  severityAlerts: (severity: RiskSeverity) => ['compliance', 'severityAlerts', severity] as const,
+}
+
+export const pricingKeys = {
+  all: ['pricing'] as const,
+  quotesByModel: (model?: PricingModel) => ['pricing', 'model', model] as const,
+  quotesByInstrument: (instrumentId?: string) => ['pricing', 'instrument', instrumentId] as const,
 }
 
 export const referenceDataKeys = {
   all: ['referenceData'] as const,
-  currencies: (...params: string[]) => ['currencies', ...params],
-  countries: (...params: string[]) => ['countries', ...params],
-  instruments: (...params: string[]) => ['instruments', ...params],
-  holidayCalendars: (...params: string[]) => ['holidayCalendars', ...params],
+  currencies: () => ['referenceData', 'currencies'] as const,
+  countries: () => ['referenceData', 'countries'] as const,
+  instruments: () => ['referenceData', 'instruments'] as const,
+  holidayCalendars: () => ['referenceData', 'holidayCalendars'] as const,
 }
 
 export const settlementKeys = {
   all: ['settlement'] as const,
-  instructions: (...params: Parameters<typeof settlement.getInstructionsByClient>) => ['instructions', ...params],
-  instruction: (settlementId: string) => ['instruction', settlementId],
+  instructions: (clientId?: string) => ['settlement', 'instructions', clientId] as const,
+  instruction: (settlementId: string) => ['settlement', 'instruction', settlementId] as const,
 }
 
 export const tcaKeys = {
   all: ['tca'] as const,
-  byClient: (clientId: string) => ['tca', clientId],
-  summary: (clientId: string) => ['tca', 'summary', clientId],
+  byClient: (clientId: string) => ['tca', 'byClient', clientId] as const,
+  summary: (clientId: string) => ['tca', 'summary', clientId] as const,
 }
 
 export const strategyEngineKeys = {
   all: ['strategyEngine'] as const,
-  marketData: ['marketData'],
-  quotes: (...params: string[]) => ['quotes', ...params],
-  executions: (...params: string[]) => ['executions', ...params],
+  marketData: () => ['strategyEngine', 'marketData'] as const,
+  quotes: () => ['strategyEngine', 'quotes'] as const,
+  executions: () => ['strategyEngine', 'executions'] as const,
 }
 
 // Re-export types that components will likely need
