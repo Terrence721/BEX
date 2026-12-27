@@ -67,5 +67,6 @@
     <Project Path="tests/Pricing.Application.Tests/Pricing.Application.Tests.csproj" />
     <Project Path="tests/Settlement.Application.Tests/Settlement.Application.Tests.csproj" />
     <Project Path="tests/StrategyEngine.Application.Tests/StrategyEngine.Application.Tests.csproj" />
+    <Project Path="tests/BEX.Infrastructure.Tests/BEX.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>
