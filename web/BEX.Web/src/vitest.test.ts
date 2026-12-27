@@ -857,6 +857,7 @@ describe('Pricing endpoint URLs', () => {
     const fetchMock = vi.fn().mockResolvedValueOnce({
       ok: true,
       status: 200,
+      // cspell:disable-next-line -- pricing model name
       text: async () => JSON.stringify({ quoteId: 'Q-LATEST', instrumentId: 'GBPUSD', bidPrice: 1.25, askPrice: 1.2501, midPrice: 1.25005, model: 'BlackScholes', quotedAtUtc: '2026-12-26T00:00:00+00:00', quotedAt: '2026-12-26T00:00:00+00:00' }),
     } as Response)
     vi.stubGlobal('fetch', fetchMock)
@@ -870,12 +871,15 @@ describe('Pricing endpoint URLs', () => {
     const fetchMock = vi.fn().mockResolvedValueOnce({
       ok: true,
       status: 200,
+      // cspell:disable-next-line -- pricing model name
       text: async () => JSON.stringify([{ quoteId: 'Q-1', instrumentId: 'GBPUSD', bidPrice: 1.25, askPrice: 1.2501, midPrice: 1.25005, model: 'BlackScholes', quotedAtUtc: '2026-12-26T00:00:00+00:00', quotedAt: '2026-12-26T00:00:00+00:00' }]),
     } as Response)
     vi.stubGlobal('fetch', fetchMock)
 
+    // cspell:disable-next-line -- pricing model name
     await pricing.getQuotesByModel('BlackScholes' as PricingModel)
     const url = fetchMock.mock.calls[0]![0] as string
+    // cspell:disable-next-line -- pricing model name
     expect(url).toBe('/api/pricing/quotes/model/BlackScholes')
   })
 
@@ -1087,6 +1091,19 @@ describe('ReferenceData endpoint URLs', () => {
     await referenceData.registerHolidayCalendar({ calendarCode: 'WEEKEND', name: 'Weekend Calendar', region: 'Global', weekendDays: ['Saturday', 'Sunday'], holidays: [] } as RegisterHolidayCalendarRequest)
     const url = fetchMock.mock.calls[0]![0] as string
     expect(url).toBe('/api/reference-data/holiday-calendars')
+  })
+
+  it('referenceData.getIsBusinessDay sends GET /api/reference-data/holiday-calendars/{code}/business-day/{date}', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ calendarCode: 'WEEKEND', date: '2026-12-28', isBusinessDay: false }),
+    } as Response)
+    vi.stubGlobal('fetch', fetchMock)
+
+    await referenceData.getIsBusinessDay('WEEKEND', '2026-12-28')
+    const url = fetchMock.mock.calls[0]![0] as string
+    expect(url).toBe('/api/reference-data/holiday-calendars/WEEKEND/business-day/2026-12-28')
   })
 })
 
@@ -1335,6 +1352,23 @@ describe('StrategyEngine endpoint URLs', () => {
     const url = fetchMock.mock.calls[0]![0] as string
     expect(url).toBe('/api/strategy-engine/executions/ORD-42')
   })
+
+  it('strategyEngine.placeExecution sends POST /api/strategy-engine/executions', async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ orderId: 'ORD-42', status: 'Filled', executedQty: 10, executedPrice: 1.25, rejectionReason: null }),
+    } as Response)
+    vi.stubGlobal('fetch', fetchMock)
+
+    await strategyEngine.placeExecution({
+      clientId: 'CLIENT-A',
+      instrumentClass: 'Fx',
+      order: { orderId: 'ORD-42', instrumentId: 'GBPUSD', side: 'Buy', qty: 10 },
+    })
+    const url = fetchMock.mock.calls[0]![0] as string
+    expect(url).toBe('/api/strategy-engine/executions')
+  })
 })
 
 // Keys factory assertions
@@ -1342,6 +1376,7 @@ describe('TanStack Query keys factories', () => {
   it('riskKeys.limits produces correct key shape', () => {
     const key = riskKeys.limits('CLIENT-A', 'GBPUSD')
     expect(key).toEqual(['risk', 'limits', 'CLIENT-A', 'GBPUSD'])
+    // cspell:ignore EURUSD
     expect(riskKeys.limits('CLIENT-A', 'EURUSD')).not.toEqual(key)
   })
 
@@ -1354,6 +1389,18 @@ describe('TanStack Query keys factories', () => {
   it('riskKeys.breaches has no leading space', () => {
     const key = riskKeys.breaches('CLIENT-A')
     expect(key).toEqual(['risk', 'breaches', 'CLIENT-A'])
+    expect((key[0] as string).startsWith(' ')).toBe(false)
+  })
+
+  it('riskKeys.breach has no leading space', () => {
+    const key = riskKeys.breach('BRK-1')
+    expect(key).toEqual(['risk', 'breach', 'BRK-1'])
+    expect((key[0] as string).startsWith(' ')).toBe(false)
+  })
+
+  it('omsKeys.order has no leading space', () => {
+    const key = omsKeys.order('ORD-42')
+    expect(key).toEqual(['oms', 'order', 'ORD-42'])
     expect((key[0] as string).startsWith(' ')).toBe(false)
   })
 
@@ -1376,7 +1423,9 @@ describe('TanStack Query keys factories', () => {
   })
 
   it('pricingKeys.quotesByModel has no leading space', () => {
+    // cspell:disable-next-line -- pricing model name
     const key = pricingKeys.quotesByModel('BlackScholes' as PricingModel)
+    // cspell:disable-next-line -- pricing model name
     expect(key).toEqual(['pricing', 'model', 'BlackScholes'])
     expect((key[0] as string).startsWith(' ')).toBe(false)
   })
