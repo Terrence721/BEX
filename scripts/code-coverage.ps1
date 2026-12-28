@@ -6,10 +6,13 @@
 #   pwsh scripts/code-coverage.ps1              # Debug, full suite
 #   pwsh scripts/code-coverage.ps1 -Configuration Release
 #   pwsh scripts/code-coverage.ps1 -Projects Risk Settlement   # subset by test project name (prefix match)
+#   pwsh scripts/code-coverage.ps1 -IncludeGenerated           # count generated/source-generator lines too
 #
 # Output:
 #   artifacts/coverage/<Project>.cobertura.xml  raw per-project reports (gitignored)
 #   console summary: global lines/branches covered across src/**, plus a per-context breakdown.
+#                   Generated code (obj/**, *.generated.cs) is excluded from the summary by
+#                   default — see Test-GeneratedSourcePath below for why.
 #
 # Requires: the test projects reference Microsoft.Testing.Extensions.CodeCoverage
 # (MTP v2 native coverage — not the VSTest-only Coverlet.collector; the test projects are
@@ -20,8 +23,25 @@ param(
     [ValidateSet("Debug", "Release")]
     [string]$Configuration = "Debug",
 
-    [string[]]$Projects
+    [string[]]$Projects,
+
+    # Re-admit generated/source-generator lines that are skipped by default.
+    [switch]$IncludeGenerated
 )
+
+# ---- what counts as generated code -----------------------------------------
+# The collector instruments every assembly the run loads and reports lines at their
+# SOURCE path, which includes source-generator output compiled out of obj/.
+# AddOpenApi() makes Microsoft.AspNetCore.OpenApi emit OpenApiXmlCommentSupport
+# .generated.cs (~244 lines) into each of the eight Api projects: 1 952 line records
+# in a full-suite report — 16 of them executed. That is machine-emitted XML-comment
+# plumbing nobody wrote and no test drives, so it only ever drags the Api numbers
+# down (in one run it pulled the suite from 52.65% to 42.33%). It is therefore
+# dropped from the merged numbers; the raw Cobertura reports stay untouched.
+function Test-GeneratedSourcePath([string]$path) {
+    $p = $path -replace '\\', '/'
+    return $p -match '\.generated\.cs$' -or $p -match '\.g\.cs$' -or $p -match '/(obj|gen)/'
+}
 
 $ErrorActionPreference = "Stop"
 $repo = Split-Path -Parent $PSScriptRoot
@@ -46,6 +66,7 @@ try {
     # <branch> child elements, so BTot/BCov are merged from that attribute.
     $lines = @{}
     $failCount = 0
+    $skippedGenerated = 0
 
     foreach ($cs in $testProjects) {
         $name = (Split-Path $cs -Parent) | Split-Path -Leaf
@@ -77,6 +98,10 @@ try {
             $cls = $line.ParentNode.ParentNode          # line -> lines -> class
             $file = $cls.GetAttribute("filename")
             if (-not $file) { continue }
+            if (-not $IncludeGenerated -and (Test-GeneratedSourcePath $file)) {
+                $skippedGenerated++
+                continue
+            }
             $key = "$file|$($line.number)"
             $hit = [int]$line.hits -gt 0
             if (-not $lines.ContainsKey($key)) {
@@ -110,6 +135,10 @@ try {
 
     Write-Host ""
     Write-Host "================ CODE COVERAGE (src/**) ================" -ForegroundColor Green
+    if ($skippedGenerated) {
+        Write-Host ("  (skipped {0} generated/source-generator line records — obj/** and *.generated.cs," -f $skippedGenerated)
+        Write-Host "   e.g. each Api project's OpenApiXmlCommentSupport.generated.cs; pass -IncludeGenerated to keep them)"
+    }
     if ($tot -eq 0) {
         Write-Host "No src/ lines found in coverage reports (nothing merged?)." -ForegroundColor Yellow
     }
