@@ -29,4 +29,7 @@
     <ProjectReference Include="..\..\src\OMS\OMS.Infrastructure\OMS.Infrastructure.csproj" />
   </ItemGroup>
 
-</Project>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
+  </ItemGroup>
+  </Project>

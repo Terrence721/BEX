@@ -14,6 +14,10 @@ build/
 # Vitest coverage artifacts
 web/BEX.Web/coverage/
 
+# MTP code-coverage output (Microsoft.Testing.Extensions.CodeCoverage) — never committed
+TestResults/
+artifacts/coverage/
+
 # Terraform
 .terraform/
 # cspell:ignore tfstate tfvars
